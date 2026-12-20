@@ -1,5 +1,6 @@
 import json
 import logging
+import math
 import re
 import time
 from collections import deque
@@ -12,10 +13,12 @@ from uuid import uuid4
 from cachetools import TTLCache
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from scalar_fastapi import get_scalar_api_reference
 from starlette.exceptions import HTTPException
 
+from .auth.router import router
 from .cache.factory import cache
 from .config import Settings
 from .middleware.idempotency import Replay
@@ -54,6 +57,35 @@ def create_app(settings: Settings) -> FastAPI:
 
     app = FastAPI(title="Nexus Personal API", version="1.0.0", lifespan=lifespan)
     windows: TTLCache[str, deque[float]] = TTLCache(10000, 60)
+    app.state.settings = settings
+    app.include_router(router)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_methods=["GET", "POST", "DELETE", "PUT", "PATCH"],
+        allow_headers=["Authorization", "X-API-Key", "Content-Type", "Idempotency-Key"],
+    )
+
+    def check_limit(req: Request, identity: str, limit: int) -> None:
+        current = time.monotonic()
+        hits = windows.get(identity, deque())
+        while hits and hits[0] <= current - 60:
+            hits.popleft()
+        allowed = len(hits) < limit
+        if allowed:
+            hits.append(current)
+            windows[identity] = hits
+        delay = math.ceil(60 + hits[0] - current)
+        req.state.limits = {
+            "X-RateLimit-Limit": str(limit),
+            "X-RateLimit-Remaining": str(max(0, limit - len(hits))),
+            "X-RateLimit-Reset": str(int(time.time()) + delay),
+        }
+        if not allowed:
+            req.state.limits["Retry-After"] = str(delay)
+            raise HTTPException(429, "Request limit reached.")
+
+    app.state.check_limit = check_limit
     replay = Replay()
 
     @app.exception_handler(HTTPException)
@@ -89,21 +121,22 @@ def create_app(settings: Settings) -> FastAPI:
             else "req_" + uuid4().hex
         )
         peer = req.client.host if req.client else "unknown"
-        now = time.monotonic()
-        hits = windows.get(peer, deque())
-        while hits and hits[0] <= now - 60:
-            hits.popleft()
-        res: Response
-        if len(hits) >= settings.rate_limit_rpm:
-            res = problem(req, 429, "Too Many Requests", "Request limit reached.")
-        else:
-            hits.append(now)
-            windows[peer] = hits
-            try:
+        auth = req.url.path.startswith("/v1/auth")
+        try:
+            check_limit(req, "ip:" + peer, settings.rate_limit_rpm)
+            if auth:
+                res = await next_handler(req)
+            else:
                 res = await replay.handle(req, next_handler, problem)
-            except Exception:
-                logging.getLogger(__name__).exception("Request failed %s", req.state.id)
-                res = problem(req, 500, "Internal Server Error", "Request failed.")
+        except HTTPException as exc:
+            res = await http_error(req, exc)
+        except Exception:
+            logging.getLogger(__name__).exception("Request failed %s", req.state.id)
+            res = problem(req, 500, "Internal Server Error", "Request failed.")
+        if auth:
+            res.headers["Cache-Control"] = "no-store"
+        res.headers.update(req.state.limits)
+        res.headers["Strict-Transport-Security"] = "max-age=31536000"
         res.headers.update(
             {
                 "X-Request-ID": req.state.id,

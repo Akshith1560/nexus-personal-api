@@ -32,6 +32,29 @@ For PostgreSQL use STORAGE_MODE=postgres and a postgresql+asyncpg:// URL with TL
 
 ## Development status
 
-The core provides request IDs, JSON request logs, problem details, security headers and rate limits. Limits and idempotency replay remain process-local regardless of the cache setting. Replay is tested on a test-only route. Keep the server private while authentication is under development.
+The core includes request IDs, structured request logging, problem details, security headers, authentication and process-local IP and key limits. The gateway, console and domain routes are pending. See [the build plan](CODEX_PROMPT.md).
 
-The 16-table schema, async repository and TTL cache adapters are available to the core. Domain routes, gateway and console are pending. See [the build plan](CODEX_PROMPT.md) for the full roadmap.
+## Authentication
+
+Without MASTER_API_KEY the service starts with bootstrap access disabled. For a development session, run these commands in a private shell before starting the server.
+
+```sh
+export MASTER_API_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
+export JWT_SECRET="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
+make dev
+```
+
+Use independent random secrets of at least 32 characters. Persist them in your host's secret manager for deployments. If JWT_SECRET is omitted, restarting the process invalidates access JWTs. Restrict CORS_ORIGINS to a JSON array of trusted origins.
+
+In /docs, authorize with X-API-Key using the master key. Send only one authentication method at a time.
+
+| Route under /v1/auth | Use |
+| --- | --- |
+| POST /keys | Create a scoped key with a body such as `{"name":"reader","scopes":["hub:read"]}`. Save the returned key immediately. |
+| GET /keys | List key metadata with limit, cursor, q and sort. |
+| DELETE /keys/{id} | Disable a key and access through its sessions. |
+| POST /token | Exchange the master key or an admin:* key for a 15-minute JWT and seven-day refresh token. |
+| POST /refresh | Send the refresh_token field as JSON. Replace both tokens after rotation. |
+| POST /revoke | Send the refresh_token field to end the session. |
+
+Key management requires admin:* permission. Rotation invalidates the previous access JWT immediately. Reusing a consumed refresh token revokes its entire family. Auth responses bypass idempotency caching and carry Cache-Control: no-store. Avoid retrying refresh requests automatically.

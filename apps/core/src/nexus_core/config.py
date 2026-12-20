@@ -1,6 +1,7 @@
+from secrets import token_urlsafe
 from typing import Literal, Self
 
-from pydantic import PositiveInt, model_validator
+from pydantic import Field, PositiveInt, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -26,3 +27,9 @@ class Settings(BaseSettings):
         ):
             raise ValueError("REDIS_URL required")
         return self
+
+    master_api_key: SecretStr | None = Field(default=None, min_length=32)
+    jwt_secret: SecretStr = Field(
+        default_factory=lambda: SecretStr(token_urlsafe(48)), min_length=32
+    )
+    cors_origins: list[str] = []
