@@ -15,10 +15,23 @@ make test
 make dev
 ```
 
-The bootstrap preserves an existing .env. RATE_LIMIT_RPM defaults to 120 per client IP. STORAGE_MODE and CACHE_MODE currently accept only memory and AI_PROVIDER accepts only mock. These settings reserve configuration for upcoming services.
+The bootstrap preserves an existing .env. RATE_LIMIT_RPM defaults to 120 per client IP.
 
-## Scope
+## Storage
 
-The core provides request IDs, JSON request logs, problem details, security headers and single-process rate limits. POST and PUT replay is tested on a test-only route. It caches successful JSON responses in memory for up to 24 hours subject to eviction. Revisit authorization before enabling replay on private routes. No authentication or persistent data yet. Keep the development server private.
+By default the process creates an in-memory SQLite database with sample profile, status and catalog records. Restarting clears it. To keep data, run the following from the repository root in one shell.
 
-Gateway and console have dependency manifests only. Shared schemas live in packages/contracts. See CODEX_PROMPT.md for the full roadmap. Next is phase 3, storage and cache parity.
+```sh
+export STORAGE_MODE=sqlite
+export DATABASE_URL="sqlite+aiosqlite:///$PWD/nexus.db"
+make migrate
+make dev
+```
+
+For PostgreSQL use STORAGE_MODE=postgres and a postgresql+asyncpg:// URL with TLS enabled. Run migrations before startup. Persistent databases start empty. CACHE_MODE=redis requires REDIS_URL. Use rediss:// for hosted Redis. PostgreSQL and Redis integration testing is pending.
+
+## Development status
+
+The core provides request IDs, JSON request logs, problem details, security headers and rate limits. Limits and idempotency replay remain process-local regardless of the cache setting. Replay is tested on a test-only route. Keep the server private while authentication is under development.
+
+The 16-table schema, async repository and TTL cache adapters are available to the core. Domain routes, gateway and console are pending. See [the build plan](CODEX_PROMPT.md) for the full roadmap.

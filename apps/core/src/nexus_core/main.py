@@ -3,7 +3,8 @@ import logging
 import re
 import time
 from collections import deque
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import Any
 from uuid import uuid4
@@ -15,8 +16,10 @@ from fastapi.responses import JSONResponse
 from scalar_fastapi import get_scalar_api_reference
 from starlette.exceptions import HTTPException
 
+from .cache.factory import cache
 from .config import Settings
 from .middleware.idempotency import Replay
+from .storage.factory import storage
 
 
 def problem(req: Request, status: int, title: str, detail: str) -> JSONResponse:
@@ -35,7 +38,21 @@ def problem(req: Request, status: int, title: str, detail: str) -> JSONResponse:
 
 
 def create_app(settings: Settings) -> FastAPI:
-    app = FastAPI(title="Nexus Personal API", version="1.0.0")
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        store = storage(settings)
+        backend = cache(settings)
+        try:
+            await store.start()
+            await backend.get("ready")
+            app.state.store = store
+            app.state.cache = backend
+            yield
+        finally:
+            await backend.close()
+            await store.close()
+
+    app = FastAPI(title="Nexus Personal API", version="1.0.0", lifespan=lifespan)
     windows: TTLCache[str, deque[float]] = TTLCache(10000, 60)
     replay = Replay()
 
