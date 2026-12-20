@@ -6,7 +6,7 @@ Nexus brings a personal profile, notes, bookmarks, habits, spending and media co
 
 Open in Codespaces and run `make dev`. Visit port 8000 at /docs for Swagger, /scalar for Scalar or /redoc for ReDoc. GET / lists discovery links. GET /health and /ready check the running process.
 
-Outside Codespaces use Python 3.13, uv, Node 22+, npm and Make. From the repository root run
+Outside Codespaces use Python 3.13, uv, Node 22+, pnpm and Make. From the repository root run
 
 ```sh
 bash .devcontainer/post-create.sh
@@ -32,7 +32,7 @@ For PostgreSQL use STORAGE_MODE=postgres and a postgresql+asyncpg:// URL with TL
 
 ## Development status
 
-The core includes request IDs, structured request logging, problem details, security headers, authentication and process-local IP and key limits. The gateway, console and domain routes are pending. See [the build plan](CODEX_PROMPT.md).
+The core includes request IDs, structured request logging, problem details, security headers, authentication and process-local IP and key limits. Profile and catalog routes are available. Hub, AI and gateway work is pending. See [the build plan](CODEX_PROMPT.md).
 
 ## Authentication
 
@@ -58,3 +58,27 @@ In /docs, authorize with X-API-Key using the master key. Send only one authentic
 | POST /revoke | Send the refresh_token field to end the session. |
 
 Key management requires admin:* permission. Rotation invalidates the previous access JWT immediately. Reusing a consumed refresh token revokes its entire family. Auth responses bypass idempotency caching and carry Cache-Control: no-store. Avoid retrying refresh requests automatically.
+
+## Nexus console
+<img src="agent-docs/console.png" alt="Nexus demo dashboard in dark mode with reduced motion" width="960">
+
+[Deploy the console on Vercel](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FAkshith1560%2Fnexus-personal-api&root-directory=apps%2Fconsole)
+
+Use Node 22.13+ and pnpm 11.25.0. Run `pnpm install --frozen-lockfile` and `pnpm --filter @nexus/console dev`. Open port 5173. The default demo uses temporary browser state, simulated latency and nonfunctional example credentials.
+
+For live data set NEXT_PUBLIC_DEMO_MODE=false and NEXT_PUBLIC_API_URL to the HTTPS core origin in apps/console/.env.local before building. Allow the exact console origin in the core CORS_ORIGINS array. Restart both services. Never put a secret in a NEXT_PUBLIC variable. Use Settings to enter a scoped key for presence updates. Admin access is required to load, create or revoke API keys. The catalog displays the first 100 public items.
+
+Run the following from apps/console for browser checks in demo mode.
+
+```sh
+pnpm exec playwright install chromium
+pnpm typecheck
+pnpm build
+pnpm test
+```
+
+### Public API
+
+GET /v1/profile supports conditional requests via ETag. GET /v1/profile/resume returns a resume document. GET /v1/profile/status and /v1/profile/badge.svg expose current presence. PATCH /v1/profile and PUT /v1/profile/status require profile:write.
+
+GET /v1/catalog supports domain, status, min_rating, tag, q and cursor filters. GET /v1/catalog/stats includes only public items. Use catalog:write to create, edit and soft-delete items or read private ones. Completion events are queued for subscribed hooks. Delivery is pending.

@@ -8,3 +8,8 @@ __pycache__/
 .coverage
 dist/
 *.db*
+.next/
+test-results/
+playwright-report/
+*.tsbuildinfo
+.lighthouseci/
