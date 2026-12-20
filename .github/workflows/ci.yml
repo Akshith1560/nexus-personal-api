@@ -10,7 +10,7 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - run: uv python install 3.13
       - run: uv sync --project apps/core --locked
-      - run: make lint && make test
+      - run: python infra/scripts/verify.py
   console:
     runs-on: ubuntu-latest
     steps:

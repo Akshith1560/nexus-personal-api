@@ -4,7 +4,7 @@ Nexus brings a personal profile, notes, bookmarks, habits, spending and media co
 
 [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/Akshith1560/nexus-personal-api)
 
-Open in Codespaces and run `make dev`. Visit port 8000 at /docs for Swagger, /scalar for Scalar or /redoc for ReDoc. GET / lists discovery links. GET /health and /ready check the running process.
+Open in Codespaces and run `make dev`. Visit port 8000 at /docs for Swagger, /scalar for Scalar or /redoc for ReDoc. GET / lists discovery links. GET /health checks process liveness. GET /ready checks database and cache access within a shared two-second timeout and returns 503 if either fails. Both responses disable caching. Keep access logs disabled when starting Uvicorn to avoid recording query strings.
 
 Outside Codespaces use Python 3.13, uv, Node 22+, pnpm and Make. From the repository root run
 
@@ -82,3 +82,7 @@ pnpm test
 GET /v1/profile supports conditional requests via ETag. GET /v1/profile/resume returns a resume document. GET /v1/profile/status and /v1/profile/badge.svg expose current presence. PATCH /v1/profile and PUT /v1/profile/status require profile:write.
 
 GET /v1/catalog supports domain, status, min_rating, tag, q and cursor filters. GET /v1/catalog/stats includes only public items. Use catalog:write to create, edit and soft-delete items or read private ones. Completion events are queued for subscribed hooks. Delivery is pending.
+
+### Portable core checks
+
+From the repository root on Linux or Windows PowerShell, run `python infra/scripts/verify.py` with Python 3.11+ and uv installed. The script uses the locked project environment. Its tests run in memory and on temporary SQLite files, including a migration round trip. No hosted credentials are needed. See [.agents/HANDOFF_STATE.md](.agents/HANDOFF_STATE.md) for release status.

@@ -26,6 +26,9 @@ class SQLStore:
             yield conn
 
     async def start(self) -> None:
+        await self.check()
+
+    async def check(self) -> None:
         async with self.transaction() as conn:
             await conn.execute(select(metadata.tables["profile_config"].c.id).limit(1))
 

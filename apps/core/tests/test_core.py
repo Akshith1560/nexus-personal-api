@@ -14,7 +14,8 @@ schemas = Path("../../packages/contracts/schemas")
     "path", ["/", "/health", "/ready", "/docs", "/scalar", "/openapi.json", "/redoc"]
 )
 def test_routes(path):
-    response = TestClient(create_app(Settings())).get(path)
+    with TestClient(create_app(Settings())) as client:
+        response = client.get(path)
     assert response.status_code == 200
     assert response.headers["x-frame-options"] == "DENY"
     if path in ("/", "/health", "/ready"):
@@ -53,3 +54,35 @@ def test_replay():
         client.post("/write", json=1, headers={"Idempotency-Key": "two"}).status_code
         == 422
     )
+
+
+@pytest.mark.parametrize(
+    ("component", "method"), [("store", "check"), ("cache", "get")]
+)
+def test_ready_dependency_failure(api, monkeypatch, caplog, component, method):
+    client, _ = api
+
+    async def unavailable(*args):
+        raise RuntimeError("private-detail")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(getattr(client.app.state, component), method, unavailable)
+        result = client.get("/ready")
+        assert result.status_code == 503
+        assert result.headers["cache-control"] == "no-store"
+        assert result.headers["content-type"] == "application/problem+json"
+        assert "private-detail" not in result.text + caplog.text
+        assert client.get("/health").status_code == 200
+    assert client.get("/ready").status_code == 200
+
+
+def test_exception_redaction(api, caplog):
+    client, _ = api
+
+    @client.app.get("/failure")
+    async def fail():
+        raise RuntimeError("sensitive-detail")
+
+    result = client.get("/failure")
+    assert result.status_code == 500
+    assert "sensitive-detail" not in result.text + caplog.text

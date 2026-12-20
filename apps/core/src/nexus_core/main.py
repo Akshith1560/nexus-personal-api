@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 import math
@@ -133,10 +134,10 @@ def create_app(settings: Settings) -> FastAPI:
                 res = await replay.handle(req, next_handler, problem)
         except HTTPException as exc:
             res = await http_error(req, exc)
-        except Exception:
-            logging.getLogger(__name__).exception("Request failed %s", req.state.id)
+        except Exception:  # noqa: BLE001 - redact exception payloads at the HTTP boundary
+            logging.getLogger(__name__).error("Request failed %s", req.state.id)
             res = problem(req, 500, "Internal Server Error", "Request failed.")
-        if auth:
+        if auth or req.url.path in {"/ready", "/health"}:
             res.headers["Cache-Control"] = "no-store"
         if req.url.path.startswith("/v1/catalog"):
             res.headers["Cache-Control"] = "private, no-store"
@@ -184,8 +185,17 @@ def create_app(settings: Settings) -> FastAPI:
         )
 
     @app.get("/health")
-    @app.get("/ready")
     async def health(req: Request) -> dict[str, Any]:
+        return envelope(req, {"status": "ok"})
+
+    @app.get("/ready", responses={503: {"description": "Dependency unavailable"}})
+    async def ready(req: Request) -> dict[str, Any]:
+        try:
+            async with asyncio.timeout(2):
+                await req.app.state.store.check()
+                await req.app.state.cache.get("ready")
+        except Exception:  # noqa: BLE001 - fail closed for any dependency error
+            raise HTTPException(503, "Dependency unavailable") from None
         return envelope(req, {"status": "ok"})
 
     @app.get("/scalar", include_in_schema=False)
