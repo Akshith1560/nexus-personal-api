@@ -22,6 +22,7 @@ from .auth.router import router
 from .cache.factory import cache
 from .config import Settings
 from .middleware.idempotency import Replay
+from .modules import catalog, profile
 from .storage.factory import storage
 
 
@@ -59,6 +60,8 @@ def create_app(settings: Settings) -> FastAPI:
     windows: TTLCache[str, deque[float]] = TTLCache(10000, 60)
     app.state.settings = settings
     app.include_router(router)
+    app.include_router(profile.router)
+    app.include_router(catalog.router)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
@@ -135,6 +138,8 @@ def create_app(settings: Settings) -> FastAPI:
             res = problem(req, 500, "Internal Server Error", "Request failed.")
         if auth:
             res.headers["Cache-Control"] = "no-store"
+        if req.url.path.startswith("/v1/catalog"):
+            res.headers["Cache-Control"] = "private, no-store"
         res.headers.update(req.state.limits)
         res.headers["Strict-Transport-Security"] = "max-age=31536000"
         res.headers.update(

@@ -5,6 +5,8 @@ from collections.abc import Awaitable, Callable
 from cachetools import TTLCache
 from fastapi import Request, Response
 
+from ..auth.dependencies import require
+
 
 class Replay:
     def __init__(self) -> None:
@@ -37,6 +39,10 @@ class Replay:
                 req, 409, "Conflict", "Idempotency key in use or payload changed."
             )
         if hit:
+            if req.url.path == "/v1/catalog":
+                await require("catalog:write")(req)
+            if req.url.path == "/v1/profile/status":
+                await require("profile:write")(req)
             return Response(hit[1], hit[2], {**hit[3], "X-Idempotent-Replay": "true"})
         self.busy.add(slot)
         try:
