@@ -1,0 +1,11 @@
+# Nexus Personal API • Profile D
+
+The Next.js 16 console in apps/console renders demo state by default. A live build sends requests from the browser to the configured FastAPI origin. The origin must allow the console origin. Only public settings belong in the client bundle. An entered API key stays in tab memory. The public catalog shows at most 100 items.
+
+The Python 3.13 core routes auth, profile and catalog through FastAPI. API keys are hashed. Refresh rotation writes a replacement in the same transaction. Profile and catalog writes require scopes. Auth responses bypass replay. Queued webhook deliveries have no worker yet. Review replay authorization before adding private mutations.
+
+SQLAlchemy uses serialized in-memory SQLite with seeds or migrated SQLite/PostgreSQL. Alembic head 60652fff7a1c owns 16 application tables. Never rewrite applied revisions. Redis is optional. The rate limiter and replay cache remain local to one process. Do not assume cross-worker enforcement.
+
+The liveness route is independent of storage. Readiness checks the profile table and cache within two seconds. A cache miss is healthy. Only request correlation, method and outcome should reach application logs. Disable proxy query logging before hosting.
+
+GitHub Actions builds and tests the core and console. Vercel and Render are intended targets. No deployment was verified. The Hono gateway is a manifest only. packages/contracts/openapi-base.yaml covers only health. Use the runtime schema for development until parity checks exist.
