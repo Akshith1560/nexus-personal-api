@@ -1,0 +1,11 @@
+[project]
+name = "nexus-core"
+version = "0.1.0"
+requires-python = ">=3.13"
+dependencies = ["fastapi[standard]", "pydantic-settings", "scalar-fastapi", "cachetools"]
+[dependency-groups]
+dev = ["ruff", "mypy", "pytest-cov", "types-cachetools", "jsonschema"]
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+[tool.mypy]
+strict = true

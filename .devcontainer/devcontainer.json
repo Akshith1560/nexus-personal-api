@@ -1,0 +1,7 @@
+{
+  "name":"Nexus",
+  "image":"mcr.microsoft.com/devcontainers/python:3.13-bookworm",
+  "features":{"ghcr.io/devcontainers/features/node:1":{"version":"22"}},
+  "forwardPorts":[8000,8787,5173],
+  "postCreateCommand":"bash .devcontainer/post-create.sh"
+}

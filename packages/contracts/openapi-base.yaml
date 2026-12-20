@@ -1,0 +1,12 @@
+openapi: 3.1.0
+info: {title: Nexus Personal API, version: 1.0.0}
+paths:
+  /health:
+    get:
+      responses:
+        "200":
+          description: Process is running
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas/envelope.schema.json

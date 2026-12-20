@@ -1,0 +1,1 @@
+{"name":"@nexus/console","private":true,"type":"module","dependencies":{"react":"^19","react-dom":"^19"},"devDependencies":{"typescript":"^5","vite":"^7","tailwindcss":"^4"}}

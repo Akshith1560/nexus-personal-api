@@ -1,0 +1,1 @@
+{"name":"@nexus/gateway","private":true,"type":"module","dependencies":{"hono":"^4","zod":"^4"},"devDependencies":{"typescript":"^5","vitest":"^4"}}

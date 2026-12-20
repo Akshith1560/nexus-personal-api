@@ -1,0 +1,1 @@
+{"name":"nexus-personal-api","private":true,"workspaces":["apps/gateway","apps/console"],"engines":{"node":">=22"}}

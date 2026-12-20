@@ -1,0 +1,29 @@
+{
+  "type": "object",
+  "required": [
+    "data",
+    "meta"
+  ],
+  "properties": {
+    "data": {},
+    "meta": {
+      "type": "object",
+      "required": [
+        "request_id",
+        "timestamp",
+        "version"
+      ],
+      "properties": {
+        "request_id": {
+          "type": "string"
+        },
+        "timestamp": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}
