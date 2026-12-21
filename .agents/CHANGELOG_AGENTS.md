@@ -15,3 +15,11 @@ GitHub Actions verified the core and console. Lighthouse ran three times against
 ## Continuity bootstrap
 
 .agents/ARCHITECTURE.md maps runtime dependencies. .agents/CAPABILITY_MATRIX.md records project tooling. .agents/ROADMAP_INFINITE.md ranks work and approvals. .agents/HANDOFF_STATE.md captures release evidence. .agents/skills/nexus-verify/SKILL.md records the verification procedure. This changelog links decisions to commits.
+
+## e01d7a4 • Replay authorization and contract parity
+
+- apps/core/src/nexus_core/main.py, middleware/idempotency.py and modules/{catalog,profile}.py authorize before checking replay state. The cache uses actor identity and leaves request-specific headers to middleware.
+- apps/core/tests/test_core.py and tests/test_replay.py cover authorization changes, concurrency, retries and actor isolation. Seven regression cases failed on the previous implementation.
+- apps/core/src/nexus_core/contract.py, apps/core/export_contract.py and apps/core/tests/test_contract.py generate and validate packages/contracts/openapi.json. apps/core/pyproject.toml and apps/core/uv.lock pin validation tooling.
+- README.md and packages/contracts/openapi-base.yaml identify the canonical document. Architecture, roadmap and handoff now reflect the new baseline.
+- python infra/scripts/verify.py passed 45 tests at 92% coverage. A temporary migrated SQLite database passed the initial nine replay and two contract cases. No production settings or hosted data changed.

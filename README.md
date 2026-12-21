@@ -86,3 +86,11 @@ GET /v1/catalog supports domain, status, min_rating, tag, q and cursor filters. 
 ### Portable core checks
 
 From the repository root on Linux or Windows PowerShell, run `python infra/scripts/verify.py` with Python 3.11+ and uv installed. The script uses the locked project environment. Its tests run in memory and on temporary SQLite files, including a migration round trip. No hosted credentials are needed. See [.agents/HANDOFF_STATE.md](.agents/HANDOFF_STATE.md) for release status.
+
+### API contract and safe retries
+
+[OpenAPI 3.1](packages/contracts/openapi.json) is generated from the same application that serves /openapi.json. From apps/core run `uv run --locked export_contract.py` after intentional route changes, then run the portable checks. CI validates the document and fails if it differs from the runtime schema. The minimal YAML file is a health example.
+
+POST /v1/catalog and PUT /v1/profile/status accept an optional Idempotency-Key header of 1–255 nonblank characters. Use one fresh key per intended write. Retrying the same URL with the same body bytes under the same authorized actor returns the original JSON and X-Idempotent-Replay set to true. A changed valid body or a concurrent request with that key returns 409. Authorization, request IDs, CORS and rate limits are evaluated on every request. Refreshing a JWT retains its issuing actor. Use distinct keys across applications sharing an actor.
+
+The replay cache holds at most 1,024 results in a single process for up to 24 hours. Eviction, service restarts and different workers can allow repeated writes. Credential endpoints never cache responses.

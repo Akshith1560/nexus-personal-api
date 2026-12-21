@@ -6,9 +6,9 @@ The orchestration stages below wrap the product phases in CODEX_PROMPT.md. Each 
 
 | Stage and priority | Target and outcome | Scores | Exit evidence |
 |---|---|---|---|
-| 1 P0 | apps/core and infra/scripts • distinguish liveness from dependency health, protect logs and test migrations | 5/5/1 | Local checks passed. Confirm hosted CI |
-| 1 P0 | apps/core/src/nexus_core/middleware and auth • centralize authorization before every replay, test revocation and scope changes | 5/5/3 | All private writes reject expired and revoked actors, including repeated requests |
-| 1 P1 | packages/contracts • export OpenAPI 3.1 deterministically and validate paths and envelopes | 4/5/1 | CI catches drift, documented raw resume and SVG exceptions |
+| 1 P0 | apps/core and infra/scripts • distinguish liveness from dependency health, protect logs and test migrations | 5/5/1 | Hosted checks passed at 126b17c |
+| 1 P0 | apps/core/src/nexus_core/middleware and auth • centralize authorization before every replay, test revocation and scope changes | 5/5/3 | Local tests cover expiry, revocation, scope loss, JWT rotation and busy slots |
+| 1 P1 | packages/contracts • export OpenAPI 3.1 deterministically and validate paths and envelopes | 4/5/1 | Local schema parity passed, including raw resume and SVG exceptions |
 | 1 P1 | apps/core/tests and .github/workflows • disposable Postgres and Redis parity, restore fixtures, Windows and Linux checks | 5/5/2 | CRUD, concurrent rotation, TTL and restore evidence on isolated services |
 | 1 P1 | apps/console and infra • measure cold starts, confirm CORS, credential handling and free provider terms | 5/4/2 | Green CI, reviewed dependency and secret hygiene, approved staging health and rollback drill before release |
 
