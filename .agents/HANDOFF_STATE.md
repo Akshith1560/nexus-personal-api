@@ -1,9 +1,7 @@
 # Nexus handoff
 
-Profile D. Phase 0 complete for the available workspace. Phase 1 in progress. Last hosted baseline 445dba4 passed Nexus checks (50712904808) and Lighthouse (50712904748). Locally verified implementation e01d7a4 passed 45 tests at 92% coverage. Check the latest main runs before certification.
+Read [ANTIGRAVITY_HANDOFF.md](../ANTIGRAVITY_HANDOFF.md) first. The transition checkpoint is handoff-v0.1.0. Last verified hosted baseline before packaging was 1d1da98, runs 50713199275 and 50713199212. Check Actions for the release SHA.
 
-No public endpoint verified. GitHub listed zero deployment records at inspection. Local Uvicorn returned 200 for /health and /ready and was stopped. No live database, environment, DNS or hosting changes. Local Docker passed 25 tests on PostgreSQL 16 and Redis 7 plus TTL expiry and migration checks. Windows, restore drills and live console integration remain unverified.
+Implementation 3cbe811 passed 47 core tests at 92% coverage and 27 disposable-service suite tests. Verified simultaneous refresh reuse, independent sessions, SQLite online copy and PostgreSQL restore in isolation. No production data was involved. Windows, live console integration and production recovery remain unverified.
 
-Next session instruction
-
-> Read .agents/ROADMAP_INFINITE.md and CODEX_PROMPT.md. Match GitHub runs to main, then extend isolated service tests for concurrent refresh rotation and backup restore using synthetic records, run python infra/scripts/verify.py, and update this handoff. Keep deployments and paid services disabled.
+Next work is Personal Hub bookmarks. See the continuation prompt at the end of the root handoff. Preserve the free-tier and privacy constraints.

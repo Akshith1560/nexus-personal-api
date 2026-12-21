@@ -1,4 +1,5 @@
 # Nexus Personal API
+[Start here in Antigravity](ANTIGRAVITY_HANDOFF.md) · [GitHub handoff packages](https://github.com/Akshith1560/nexus-personal-api/releases/tag/handoff-v0.1.0)
 
 Nexus brings a personal profile, notes, bookmarks, habits, spending and media collections under one API. The first release in development pairs a FastAPI core with a planned Hono gateway and React console.
 
