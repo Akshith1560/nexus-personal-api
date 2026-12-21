@@ -1,5 +1,5 @@
 # Nexus Personal API
-[Start here in Antigravity](ANTIGRAVITY_HANDOFF.md) · [GitHub handoff packages](https://github.com/Akshith1560/nexus-personal-api/releases/tag/handoff-v0.1.0)
+[Start here in Antigravity](ANTIGRAVITY_HANDOFF.md) · [GitHub handoff packages](https://github.com/Akshith1560/nexus-personal-api/releases/tag/handoff-v0.2.0)
 
 Nexus brings a personal profile, notes, bookmarks, habits, spending and media collections under one API. The first release in development pairs a FastAPI core with a planned Hono gateway and React console.
 
@@ -33,7 +33,7 @@ For PostgreSQL use STORAGE_MODE=postgres and a postgresql+asyncpg:// URL with TL
 
 ## Development status
 
-The core includes request IDs, structured request logging, problem details, security headers, authentication and process-local IP and key limits. Profile, catalog, private bookmarks and versioned notes are available. Habits, expenses, bulk transfer, AI and gateway work remain pending. See [the build plan](CODEX_PROMPT.md).
+The core includes request IDs, structured request logging, problem details, security headers, authentication and process-local IP and key limits. Profile, catalog and Personal Hub are available. AI and gateway work remain pending. See [the build plan](CODEX_PROMPT.md).
 
 ## Authentication
 
@@ -105,3 +105,13 @@ Open **Hub** to try bookmarks and notes in the temporary demo. For live mode, us
 - Save, edit, favorite, mark read and move bookmarks to Trash. Restore them from the Trash filter. URL metadata fetching is optional and off by default. Enabling it contacts the destination from the API server. The fetch rejects redirects, non-public destinations, credentials and nonstandard ports. It reads up to 128 KiB of HTML with a three-second network timeout.
 - Pin notes and view earlier Markdown bodies in History. Each update stores the preceding body and increments the version in the same transaction. Deleting a note hides its history.
 - The UI searches loaded entries. Load more to extend the search. API clients can use title search, tag and state filters and cursor pagination at `/v1/hub/bookmarks` and `/v1/hub/notes`.
+- Habits support daily and Monday-start weekly targets. A check-in replaces that UTC date’s count. Set zero to clear progress. The streak counts completed periods and stays active through an unfinished current period. The completion rate covers periods intersecting the most recent 30 days from the earliest of creation or a backfilled log. Changing targets recalculates history. The API accepts past dates, while the console edits today.
+- Expenses store positive integer minor units, with independent monthly totals per ISO currency. Enter major units in the console, for example 12.05 USD for 1205 cents. The daily average divides by all calendar days in the chosen UTC month. Month-over-month changes are signed differences in minor units, with no currency conversion.
+
+### Transfer private Hub records
+
+In live mode, open **Hub → Transfer**. The JSON download contains non-deleted bookmarks, notes, revisions, habits, check-ins and expenses. Deleted parents and their history are excluded. The download is unencrypted, so store it privately. CSV is a reporting format with one collection name and one JSON record per row.
+
+To move records into an empty Hub, connect to the destination and choose **Import JSON**. The destination needs write permission. Existing IDs and note slugs are preserved. Conflicts cancel the entire transaction. This is an insert-only transfer. It does not replace existing data or include authentication, profile, catalog or system records.
+
+For API use, GET `/v1/hub/export?format=json` with read permission and POST just the returned `data` object to `/v1/hub/import` with write permission. Include an Idempotency-Key when retrying the same import. The console accepts either the raw bundle or the response envelope.

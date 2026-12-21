@@ -35,3 +35,9 @@ Hosted checks passed on 445dba4. All 13 contract and replay tests also passed on
 ## 2026-12-21 UTC • 3fa4474
 
 Added the Hub router and enrichment adapter to apps/core, Hub console view and permission presets to apps/console, and updated the contract and integration scripts. Verified with python infra/scripts/verify.py (64 tests, 91%), bash infra/scripts/verify-services.sh (44 tests, 91 restored records), console typecheck/build and pnpm test (7 browser tests). Live local API and console reconnect verified. See ANTIGRAVITY_HANDOFF.md for next work.
+
+## 2026-12-21 UTC • 5a11647 • Personal Hub
+
+Added habits.py, expenses.py and transfer.py under apps/core/src/nexus_core/modules/hub. Wired the routers in main.py and adjusted shared listing in router.py. Updated pyproject.toml and uv.lock for ISO 4217, tests/test_hub.py and packages/contracts/openapi.json. Added habits.tsx, expenses.tsx and transfer.tsx in apps/console/src/app with Hub navigation, styles and browser tests.
+
+python infra/scripts/verify.py passed 68 cases at 92% coverage. bash infra/scripts/verify-services.sh passed 48 cases and restored 112 records. In apps/console, pnpm typecheck, pnpm build and CHROMIUM_PATH=/usr/bin/chromium pnpm test passed with nine browser cases. A separate in-memory browser run confirmed private data transfer, conflict handling and updated totals. README.md, ANTIGRAVITY_HANDOFF.md and .agents document the decisions and next work.

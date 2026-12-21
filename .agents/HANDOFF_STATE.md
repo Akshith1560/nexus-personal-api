@@ -1,3 +1,5 @@
 # Nexus handoff
 
-Use main and read [ANTIGRAVITY_HANDOFF.md](../ANTIGRAVITY_HANDOFF.md). Commit 3fa4474 implements Hub bookmarks and notes. The v0.1.0 release predates Hub. Check GitHub Actions against HEAD. Local verification passed 64 core, 44 overlapping integration and 7 browser tests. Next up is habit tracking, then expenses and bulk transfer. Keep real accounts, production changes and paid services out of the test workflow.
+Read [ANTIGRAVITY_HANDOFF.md](../ANTIGRAVITY_HANDOFF.md). The handoff-v0.2.0 checkpoint includes Hub implementation 5a11647. GitHub main is the working branch. Local checks passed 68 core tests at 92% coverage, 48 overlapping service cases and nine demo browser tests. A separate scoped live check confirmed transfer and monthly totals. Verify GitHub Actions against HEAD.
+
+Next is product phase 7. Start with mock AI, prompt versioning and streaming under scopes. Keep free-tier, privacy and deployment constraints in effect. Deployment and distributed enforcement remain unverified.

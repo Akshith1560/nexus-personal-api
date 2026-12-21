@@ -1,8 +1,8 @@
 # Nexus Personal API · Antigravity handoff
 
-**Checkpoint 2026-12-21 UTC · implementation 3fa4474 · Personal Hub**
+**Checkpoint 2026-12-21 UTC · implementation 5a11647 · Personal Hub · handoff-v0.2.0**
 
-Use [the GitHub repository](https://github.com/Akshith1560/nexus-personal-api) as the source of truth. Clone main for ongoing work. The [release](https://github.com/Akshith1560/nexus-personal-api/releases/tag/handoff-v0.1.0) is the earlier pre-Hub snapshot. Public read access is sufficient for the initial checkout. GitHub write access is separate.
+Use [the GitHub repository](https://github.com/Akshith1560/nexus-personal-api) as the source of truth. Clone main for ongoing work. The [release](https://github.com/Akshith1560/nexus-personal-api/releases/tag/handoff-v0.2.0) freezes this checkpoint. Public read access is sufficient for the initial checkout. GitHub write access is separate.
 
 ## Start here
 
@@ -43,10 +43,20 @@ Dates follow the implementation commits in UTC. Use `git show --stat COMMIT` for
 | 2026-12-21 | 1d1da98 | Added isolated PostgreSQL 16 and Redis 7 integration checks. |
 | 2026-12-21 | 3cbe811 | Tested two concurrent refreshes, SQLite online recovery and PostgreSQL dump/restore. Pinned CI actions to Node 24-compatible revisions. |
 | 2026-12-21 | 3fa4474 | Added private bookmarks, optional metadata, notes and atomic revisions. The console includes Hub permission presets, search, trash and note history. |
+| 2026-12-21 | 5a11647 | Added daily and weekly habit targets and check-ins, streaks, 90-day heatmaps, ISO-currency monthly expenses, JSON/CSV exports and atomic JSON import. Reused existing tables. |
 
 ## Current verification
 
-The core suite passed 64 tests at 91% coverage. The disposable PostgreSQL and Redis run passed 44 overlapping tests and restored 16 tables with 91 synthetic rows. The production console build and seven Playwright tests passed. A separate live local browser check exercised a scoped Hub key, favorite and note edits, reload, reconnection and revision history. No external metadata service or production database was required.
+- Run `python infra/scripts/verify.py` for lint, formatting, strict type checks and core tests. This checkpoint passed 68 tests at 92% coverage.
+- Run `bash infra/scripts/verify-services.sh` for disposable PostgreSQL and Redis checks. The 48 overlapping cases passed. Restore matched 112 synthetic records across all 16 tables.
+- The production console build and nine browser tests passed. A separate local live-mode browser check exercised a temporary Hub key, reload and reconnection, revisions, habits and expense entry. JSON export included all six collections. Importing duplicates failed atomically. Importing one new expense changed the total from USD 12.05 to USD 24.10.
+- The generated OpenAPI contract now covers 46 operations across 30 paths. Keep the existing schema revision. No real account data or production cloud services were used.
+
+## Personal Hub implementation
+
+The FastAPI modules live in apps/core/src/nexus_core/modules/hub. router.py handles bookmarks, note revisions and shared filtering. enrich.py implements optional public-page metadata reads. habits.py upserts one count per UTC date. expenses.py validates minor units and groups by currency. transfer.py preserves record IDs and requires all references to belong to the import bundle. Conflicts roll back all writes. Corresponding console views live in apps/console/src/app. Demo state resets on reload. File transfer requires a live connection and uses unencrypted files, so keep exports private.
+
+The application is single-owner. Hub keys grant access to the same private collection. The 30-day rate measures target completion across tracked periods, Monday-start for weekly habits. A zero count clears that date. Currency totals never mix. CSV is for reporting and JSON is for import. The Hub export is not a system backup.
 
 ## Earlier verification and recovery
 
@@ -58,13 +68,13 @@ The core suite passed 64 tests at 91% coverage. The disposable PostgreSQL and Re
 
 ## Where to continue
 
-Read [architecture](.agents/ARCHITECTURE.md), [roadmap](.agents/ROADMAP_INFINITE.md), [original specification](CODEX_PROMPT.md) and [current API contract](packages/contracts/openapi.json). The orchestration roadmap's stage 1 is hardening. The original product plan's next module is phase 6, Personal Hub. The original specification describes intended features, including ones still missing.
+Read [architecture](.agents/ARCHITECTURE.md), [roadmap](.agents/ROADMAP_INFINITE.md), [original specification](CODEX_PROMPT.md) and [current API contract](packages/contracts/openapi.json). The orchestration roadmap's stage 1 is hardening. The next product milestone is phase 7, AI and system services. The original specification describes intended features, including ones still missing.
 
 - Backend entry point is apps/core/src/nexus_core/main.py. Follow modules/catalog.py for scoped writes. Use middleware/idempotency.py for protected JSON POST and PUT. Replay and rate limiting remain per-process. The current schema head is 60652fff7a1c. Add a new migration for schema changes.
 - Console entry point is apps/console/src/app/page.tsx. Preserve demo/live separation, keyboard and touch access, high contrast, reduced motion and WebGL fallback. [Dashboard screenshot](agent-docs/console.png).
-- Hub bookmarks and notes are available in apps/core/src/nexus_core/modules/hub and apps/console/src/app/hub.tsx. Habits, expenses and bulk transfer are pending. AI routing, webhook delivery, system backup API, Hono gateway implementation and production deployment are pending. The restore drills only prove synthetic recovery. No public production URL is verified.
+- Hub bookmarks and notes are available in apps/core/src/nexus_core/modules/hub and apps/console/src/app/hub.tsx. AI routing, webhook delivery, system backup API, Hono gateway implementation and production deployment are pending. The restore drills only prove synthetic recovery. No public production URL is verified.
 - Stay within the free, no-card constraint. Do not publish data, change DNS or production secrets, run live migrations or enable paid services without approval. Keep credentials and personal context out of this public repo.
 
 ## Prompt for the next Antigravity session
 
-> Open Akshith1560/nexus-personal-api, read ANTIGRAVITY_HANDOFF.md and .agents/HANDOFF_STATE.md, check git status and latest Actions, and preserve existing changes. Continue phase 6 with habits. Use the existing habits and habit_logs tables and hub:read and hub:write scopes. Implement daily and weekly targets, idempotent check-ins by UTC date, streaks, 30-day completion and a 90-day heatmap. Include demo and live console controls, API tests and mobile browser checks. Then tackle integer expenses and atomic bulk transfer. Regenerate the contract from apps/core with uv run --locked export_contract.py. Run core, disposable service and browser checks. Record UTC dates, changes and evidence here. Keep deployments disabled.
+> Open Akshith1560/nexus-personal-api, read ANTIGRAVITY_HANDOFF.md and .agents/HANDOFF_STATE.md, check git status and latest Actions, and preserve existing changes. Begin phase 7 on a new branch. Start with the credential-free mock provider, scoped completion and SSE streaming, prompt versions, redacted usage accounting and a console flow. Use the original specification for API paths. Test authentication failures, stream cancellation, validation and output handling. Keep external providers and real outbound delivery disabled unless approved and free. Regenerate the contract from apps/core with uv run --locked export_contract.py. Run core, disposable service and browser checks. Update the UTC handoff, preserve the v0.2.0 checkpoint and keep deployment disabled.
