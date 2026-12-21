@@ -1,8 +1,8 @@
 # Nexus Personal API · Antigravity handoff
 
-**Checkpoint 2026-12-21 UTC · implementation 3cbe811 · release handoff-v0.1.0**
+**Checkpoint 2026-12-21 UTC · implementation 3fa4474 · Personal Hub**
 
-Use [the GitHub repository](https://github.com/Akshith1560/nexus-personal-api) as the source of truth. Clone main for ongoing work. The [release](https://github.com/Akshith1560/nexus-personal-api/releases/tag/handoff-v0.1.0) freezes this handoff. Public read access is sufficient for the initial checkout. GitHub write access is separate.
+Use [the GitHub repository](https://github.com/Akshith1560/nexus-personal-api) as the source of truth. Clone main for ongoing work. The [release](https://github.com/Akshith1560/nexus-personal-api/releases/tag/handoff-v0.1.0) is the earlier pre-Hub snapshot. Public read access is sufficient for the initial checkout. GitHub write access is separate.
 
 ## Start here
 
@@ -25,7 +25,7 @@ Alternatively open the repository in GitHub Codespaces, which runs [.devcontaine
 | API | `uv run --project apps/core uvicorn nexus_core.main:app --app-dir apps/core/src --no-access-log --port 8000` | http://127.0.0.1:8000/docs and /ready |
 | Console | `pnpm --filter @nexus/console dev` | http://localhost:5173 |
 
-The console starts in demo mode. Its example keys and latency are simulated. To connect the two processes, use the [README](README.md#nexus-console) instructions. Set NEXT_PUBLIC_DEMO_MODE=false and NEXT_PUBLIC_API_URL=http://127.0.0.1:8000 in apps/console/.env.local for local development, and CORS_ORIGINS=["http://localhost:5173"] in the root .env. Restart both. For cloud previews use the actual forwarded HTTPS origins. Keep signing and bootstrap keys server-side. Never commit .env or a database.
+The console starts in demo mode. Its example keys and latency are simulated. To connect the two processes, use the [README](README.md#nexus-console) instructions. Set NEXT_PUBLIC_DEMO_MODE=false and NEXT_PUBLIC_API_URL=http://127.0.0.1:8000 in apps/console/.env.local for local development, and CORS_ORIGINS=["http://localhost:5173"] in the root .env. Restart both. For cloud previews use the actual forwarded HTTPS origins. Keep signing and bootstrap keys server-side. Use a scoped key with hub:read and hub:write for the Hub. Never commit .env or a database.
 
 ## What changed and when
 
@@ -42,8 +42,13 @@ Dates follow the implementation commits in UTC. Use `git show --stat COMMIT` for
 | 2026-12-21 | e01d7a4, 445dba4 | Authorized before replay, tested changed scopes and JWT rotation, generated and validated 21 OpenAPI operations on 15 paths. |
 | 2026-12-21 | 1d1da98 | Added isolated PostgreSQL 16 and Redis 7 integration checks. |
 | 2026-12-21 | 3cbe811 | Tested two concurrent refreshes, SQLite online recovery and PostgreSQL dump/restore. Pinned CI actions to Node 24-compatible revisions. |
+| 2026-12-21 | 3fa4474 | Added private bookmarks, optional metadata, notes and atomic revisions. The console includes Hub permission presets, search, trash and note history. |
 
-## Verification and recovery
+## Current verification
+
+The core suite passed 64 tests at 91% coverage. The disposable PostgreSQL and Redis run passed 44 overlapping tests and restored 16 tables with 91 synthetic rows. The production console build and seven Playwright tests passed. A separate live local browser check exercised a scoped Hub key, favorite and note edits, reload, reconnection and revision history. No external metadata service or production database was required.
+
+## Earlier verification and recovery
 
 - `python infra/scripts/verify.py` passed lint, formatting, strict mypy and 47 tests with 92% statement coverage in Linux.
 - `bash infra/scripts/verify-services.sh` passed 27 tests, including overlapping core cases, Redis expiration and schema checks. Requires Bash, local Docker, Python and uv. The test uses ephemeral loopback containers. pg_dump streams to pg_restore into a second disposable database. All 16 application tables matched, with 75 synthetic records in the captured run. The script removes the containers. No backup of a real account exists.
@@ -57,9 +62,9 @@ Read [architecture](.agents/ARCHITECTURE.md), [roadmap](.agents/ROADMAP_INFINITE
 
 - Backend entry point is apps/core/src/nexus_core/main.py. Follow modules/catalog.py for scoped writes. Use middleware/idempotency.py for protected JSON POST and PUT. Replay and rate limiting remain per-process. The current schema head is 60652fff7a1c. Add a new migration for schema changes.
 - Console entry point is apps/console/src/app/page.tsx. Preserve demo/live separation, keyboard and touch access, high contrast, reduced motion and WebGL fallback. [Dashboard screenshot](agent-docs/console.png).
-- Hub tables exist, but Hub routes and views are pending. AI routing, webhook delivery, system backup API, Hono gateway implementation and production deployment are pending. The restore drills only prove synthetic recovery. No public production URL is verified.
+- Hub bookmarks and notes are available in apps/core/src/nexus_core/modules/hub and apps/console/src/app/hub.tsx. Habits, expenses and bulk transfer are pending. AI routing, webhook delivery, system backup API, Hono gateway implementation and production deployment are pending. The restore drills only prove synthetic recovery. No public production URL is verified.
 - Stay within the free, no-card constraint. Do not publish data, change DNS or production secrets, run live migrations or enable paid services without approval. Keep credentials and personal context out of this public repo.
 
 ## Prompt for the next Antigravity session
 
-> Open Akshith1560/nexus-personal-api, read ANTIGRAVITY_HANDOFF.md and .agents/HANDOFF_STATE.md, check git status and latest Actions, and preserve existing changes. Start a feature branch for phase 6 bookmarks. Implement private list, create, detail, patch, soft-delete and restore with hub:read and hub:write, filters and cursor pagination. Default enrichment off until safe URL validation, redirect handling and bounded timeouts have tests. Wire a demo/live console view. Regenerate the contract from apps/core with uv run --locked export_contract.py. Run core, disposable service and browser checks. Update the handoff with UTC date, changes, evidence and next steps. Leave deployment disabled.
+> Open Akshith1560/nexus-personal-api, read ANTIGRAVITY_HANDOFF.md and .agents/HANDOFF_STATE.md, check git status and latest Actions, and preserve existing changes. Continue phase 6 with habits. Use the existing habits and habit_logs tables and hub:read and hub:write scopes. Implement daily and weekly targets, idempotent check-ins by UTC date, streaks, 30-day completion and a 90-day heatmap. Include demo and live console controls, API tests and mobile browser checks. Then tackle integer expenses and atomic bulk transfer. Regenerate the contract from apps/core with uv run --locked export_contract.py. Run core, disposable service and browser checks. Record UTC dates, changes and evidence here. Keep deployments disabled.

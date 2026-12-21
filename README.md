@@ -33,7 +33,7 @@ For PostgreSQL use STORAGE_MODE=postgres and a postgresql+asyncpg:// URL with TL
 
 ## Development status
 
-The core includes request IDs, structured request logging, problem details, security headers, authentication and process-local IP and key limits. Profile and catalog routes are available. Hub, AI and gateway work is pending. See [the build plan](CODEX_PROMPT.md).
+The core includes request IDs, structured request logging, problem details, security headers, authentication and process-local IP and key limits. Profile, catalog, private bookmarks and versioned notes are available. Habits, expenses, bulk transfer, AI and gateway work remain pending. See [the build plan](CODEX_PROMPT.md).
 
 ## Authentication
 
@@ -92,8 +92,16 @@ From the repository root on Linux or Windows PowerShell, run `python infra/scrip
 
 [OpenAPI 3.1](packages/contracts/openapi.json) is generated from the same application that serves /openapi.json. From apps/core run `uv run --locked export_contract.py` after intentional route changes, then run the portable checks. CI validates the document and fails if it differs from the runtime schema. The minimal YAML file is a health example.
 
-POST /v1/catalog and PUT /v1/profile/status accept an optional Idempotency-Key header of 1–255 nonblank characters. Use one fresh key per intended write. Retrying the same URL with the same body bytes under the same authorized actor returns the original JSON and X-Idempotent-Replay set to true. A changed valid body or a concurrent request with that key returns 409. Authorization, request IDs, CORS and rate limits are evaluated on every request. Refreshing a JWT retains its issuing actor. Use distinct keys across applications sharing an actor.
+Hub POST routes, POST /v1/catalog and PUT /v1/profile/status accept an optional Idempotency-Key header of 1–255 nonblank characters. Use one fresh key per intended write. Retrying the same URL with the same body bytes under the same authorized actor returns the original JSON and X-Idempotent-Replay set to true. A changed valid body or a concurrent request with that key returns 409. Authorization, request IDs, CORS and rate limits are evaluated on every request. Refreshing a JWT retains its issuing actor. Use distinct keys across applications sharing an actor.
 
 The replay cache holds at most 1,024 results in a single process for up to 24 hours. Eviction, service restarts and different workers can allow repeated writes. Credential endpoints never cache responses.
 
 For integration checks on Linux or WSL with local Docker, Bash, Python and uv, run `bash infra/scripts/verify-services.sh`. This starts disposable PostgreSQL 16 and Redis 7 containers bound to random loopback ports. It checks TTL expiry, migrates the temporary database, checks schema consistency and runs the auth, replay, catalog and profile suites. The script replaces inherited service URLs and removes its containers and volumes on exit.
+
+### Personal Hub
+
+Open **Hub** to try bookmarks and notes in the temporary demo. For live mode, use **API keys → Read and edit Hub** with an administrator credential and replace it in Settings with the generated scoped key. The Hub is a single private collection shared by authorized keys. Reads require `hub:read` and changes require `hub:write`. A read-only preset is also available.
+
+- Save, edit, favorite, mark read and move bookmarks to Trash. Restore them from the Trash filter. URL metadata fetching is optional and off by default. Enabling it contacts the destination from the API server. The fetch rejects redirects, non-public destinations, credentials and nonstandard ports. It reads up to 128 KiB of HTML with a three-second network timeout.
+- Pin notes and view earlier Markdown bodies in History. Each update stores the preceding body and increments the version in the same transaction. Deleting a note hides its history.
+- The UI searches loaded entries. Load more to extend the search. API clients can use title search, tag and state filters and cursor pagination at `/v1/hub/bookmarks` and `/v1/hub/notes`.

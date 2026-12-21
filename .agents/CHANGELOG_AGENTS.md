@@ -31,3 +31,7 @@ Hosted checks passed on 445dba4. All 13 contract and replay tests also passed on
 ## 2026-12-21 UTC • Recovery and Antigravity handoff
 
 3cbe811 added apps/core/tests/test_recovery.py and extended infra/scripts/verify-services.sh. The CI and Lighthouse workflows now pin Node 24-compatible actions. python infra/scripts/verify.py passed 47 tests at 92% coverage. bash infra/scripts/verify-services.sh passed 27 cases and matched 16 PostgreSQL tables with 75 synthetic rows. README.md and .agents/HANDOFF_STATE.md point to ANTIGRAVITY_HANDOFF.md for reproduction and continuation.
+
+## 2026-12-21 UTC • 3fa4474
+
+Added the Hub router and enrichment adapter to apps/core, Hub console view and permission presets to apps/console, and updated the contract and integration scripts. Verified with python infra/scripts/verify.py (64 tests, 91%), bash infra/scripts/verify-services.sh (44 tests, 91 restored records), console typecheck/build and pnpm test (7 browser tests). Live local API and console reconnect verified. See ANTIGRAVITY_HANDOFF.md for next work.
