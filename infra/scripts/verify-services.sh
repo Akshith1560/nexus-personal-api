@@ -66,7 +66,7 @@ asyncio.run(check())
 PY
 uv run --locked alembic upgrade head
 uv run --locked alembic check
-uv run --locked pytest -q --tb=no tests/test_auth.py tests/test_replay.py tests/test_catalog.py tests/test_profile.py tests/test_recovery.py
+uv run --locked pytest -q --tb=no tests/test_auth.py tests/test_replay.py tests/test_catalog.py tests/test_profile.py tests/test_recovery.py tests/test_hub.py
 
 # Restore inside the disposable container only. No dump is written to the host.
 docker exec "$pg_id" createdb -U postgres nexus_restore

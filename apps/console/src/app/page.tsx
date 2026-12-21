@@ -18,6 +18,8 @@ import {
   X,
 } from "lucide-react";
 import { base, demo } from "../lib/env";
+import { Hub } from "./hub";
+import { Bookmark } from "lucide-react";
 import { Art } from "./art";
 
 const paths = [
@@ -28,8 +30,8 @@ const paths = [
   "/v1/catalog",
   "/v1/catalog/stats",
 ];
-const navigation = ["Overview", "Playground", "API keys", "Catalog"];
-const icons = [LayoutGrid, Terminal, KeyRound, Layers];
+const navigation = ["Overview", "Playground", "API keys", "Catalog", "Hub"];
+const icons = [LayoutGrid, Terminal, KeyRound, Layers, Bookmark];
 const states = ["offline", "coding", "building", "gaming", "listening", "away"];
 type Entry = { id: string; title: string; domain: string; status: string };
 type Key = {
@@ -61,10 +63,12 @@ export default function Home() {
     [error, fail] = useState(""),
     [busy, setBusy] = useState(false),
     [offline, setOffline] = useState(false);
+  const [panelOpen, setPanelOpen] = useState(false);
   const [panel, setPanel] = useState(""),
     dialog = useRef<HTMLDialogElement>(null);
   function open(name: string) {
     setPanel(name);
+    setPanelOpen(true);
     dialog.current?.showModal();
   }
   function select(i: number) {
@@ -278,7 +282,9 @@ export default function Home() {
           <>
             <small>{demo ? "Demo workspace" : "Live workspace"}</small>
             <h1>{navigation[tab]}</h1>
-            {tab === 1 ? (
+            {tab === 4 ? (
+              access
+            ) : tab === 1 ? (
               <article>
                 <div className="row">
                   <b>GET</b>
@@ -342,7 +348,9 @@ export default function Home() {
                                 }
                               : await request("/v1/auth/keys", "POST", {
                                   name,
-                                  scopes: ["profile:write"],
+                                  scopes: String(
+                                    new FormData(form).get("permissions"),
+                                  ).split(","),
                                 });
                             setFresh(key.key);
                             setKeys([
@@ -364,6 +372,13 @@ export default function Home() {
                         required
                         maxLength={100}
                       />
+                      <select aria-label="Key permissions" name="permissions">
+                        <option value="profile:write">Profile edits</option>
+                        <option value="hub:read">Read Hub</option>
+                        <option value="hub:read,hub:write">
+                          Read and edit Hub
+                        </option>
+                      </select>
                       <button className="primary" disabled={busy}>
                         Create key
                       </button>
@@ -380,7 +395,7 @@ export default function Home() {
                         </button>
                       )}
                     </form>
-                    <p>New keys have profile:write permission.</p>
+                    <p>Choose the minimum permissions you need.</p>
                     {fresh && (
                       <pre>
                         Copy once before leaving this view
@@ -435,8 +450,17 @@ export default function Home() {
             )}
           </>
         )}
+        {(demo || (tab === 4 && !access && !panelOpen)) && (
+          <div hidden={tab !== 4}>
+            <Hub secret={secret} />
+          </div>
+        )}
       </main>
-      <dialog ref={dialog} aria-label={panel}>
+      <dialog
+        onClose={() => setPanelOpen(false)}
+        ref={dialog}
+        aria-label={panel}
+      >
         <h2>
           {panel}
           <button aria-label="Close" onClick={() => dialog.current?.close()}>
