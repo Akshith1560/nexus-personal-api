@@ -23,3 +23,7 @@ GitHub Actions verified the core and console. Lighthouse ran three times against
 - apps/core/src/nexus_core/contract.py, apps/core/export_contract.py and apps/core/tests/test_contract.py generate and validate packages/contracts/openapi.json. apps/core/pyproject.toml and apps/core/uv.lock pin validation tooling.
 - README.md and packages/contracts/openapi-base.yaml identify the canonical document. Architecture, roadmap and handoff now reflect the new baseline.
 - python infra/scripts/verify.py passed 45 tests at 92% coverage. A temporary migrated SQLite database passed the initial nine replay and two contract cases. No production settings or hosted data changed.
+
+## Service parity follow-up
+
+Hosted checks passed on 445dba4. All 13 contract and replay tests also passed on migrated SQLite. Added infra/scripts/verify-services.sh to the core job in .github/workflows/ci.yml and documented the procedure in README.md. Running bash infra/scripts/verify-services.sh locally passed Redis expiry, PostgreSQL Alembic upgrade and schema check, and 25 integration cases. These overlap the main suite. The script uses isolated local containers. No cloud data or account access is needed.

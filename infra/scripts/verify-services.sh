@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Create disposable loopback-only services. Never inherit remote database URLs.
+set -euo pipefail
+set +x
+cd "$(dirname "$0")/../../apps/core"
+case "$(docker context inspect --format '{{.Endpoints.docker.Host}}')" in
+    unix://*|npipe://*) ;;
+    *) echo "Use a local Docker context." >&2; exit 1 ;;
+esac
+if [[ -n ${DOCKER_HOST:-} && $DOCKER_HOST != unix://* && $DOCKER_HOST != npipe://* ]]; then
+    echo "Use a local Docker daemon." >&2
+    exit 1
+fi
+
+containers=()
+cleanup() {
+    for id in "${containers[@]}"; do
+        docker rm -fv "$id" >/dev/null || echo "Check disposable container $id" >&2
+    done
+}
+trap cleanup EXIT
+
+export POSTGRES_PASSWORD
+POSTGRES_PASSWORD="$(python -c 'import secrets; print(secrets.token_hex(24))')"
+redis_id=$(docker run --rm -d -p 127.0.0.1::6379 redis:7-alpine)
+containers+=("$redis_id")
+pg_id=$(docker run --rm -d -p 127.0.0.1::5432 -e POSTGRES_PASSWORD postgres:16-alpine)
+containers+=("$pg_id")
+
+for _ in {1..30}; do
+    if docker exec "$pg_id" pg_isready -h 127.0.0.1 -U postgres >/dev/null &&
+       docker exec "$redis_id" redis-cli ping | grep -q PONG; then
+        break
+    fi
+    sleep 1
+done
+docker exec "$pg_id" pg_isready -h 127.0.0.1 -U postgres >/dev/null
+docker exec "$redis_id" redis-cli ping | grep -q PONG
+
+pg_address=$(docker port "$pg_id" 5432/tcp)
+redis_address=$(docker port "$redis_id" 6379/tcp)
+export CACHE_MODE=redis STORAGE_MODE=postgres AI_PROVIDER=mock
+export REDIS_URL="redis://$redis_address"
+export DATABASE_URL="postgresql+asyncpg://postgres:$POSTGRES_PASSWORD@$pg_address/postgres"
+
+PYTHONPATH=src uv run --locked python - <<'PY'
+import asyncio
+import os
+
+from nexus_core.cache.redis import RedisCache
+
+
+async def check():
+    cache = RedisCache(os.environ["REDIS_URL"])
+    try:
+        await cache.set("sample", b"hi", 1)
+        assert await cache.get("sample") == b"hi"
+        await asyncio.sleep(1.2)
+        assert await cache.get("sample") is None
+        print("Redis TTL passed")
+    finally:
+        await cache.close()
+
+
+asyncio.run(check())
+PY
+uv run --locked alembic upgrade head
+uv run --locked alembic check
+uv run --locked pytest -q --tb=no tests/test_auth.py tests/test_replay.py tests/test_catalog.py tests/test_profile.py
