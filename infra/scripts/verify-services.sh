@@ -66,4 +66,49 @@ asyncio.run(check())
 PY
 uv run --locked alembic upgrade head
 uv run --locked alembic check
-uv run --locked pytest -q --tb=no tests/test_auth.py tests/test_replay.py tests/test_catalog.py tests/test_profile.py
+uv run --locked pytest -q --tb=no tests/test_auth.py tests/test_replay.py tests/test_catalog.py tests/test_profile.py tests/test_recovery.py
+
+# Restore inside the disposable container only. No dump is written to the host.
+docker exec "$pg_id" createdb -U postgres nexus_restore
+docker exec "$pg_id" pg_dump -U postgres -Fc postgres |
+    docker exec -i "$pg_id" pg_restore -U postgres --exit-on-error --single-transaction -d nexus_restore
+export DATABASE_URL="postgresql+asyncpg://postgres:$POSTGRES_PASSWORD@$pg_address/nexus_restore"
+uv run --locked alembic check
+
+# Compare every application table without printing rows, hashes or credentials.
+PYTHONPATH=src uv run --locked python - <<'PY'
+import asyncio
+import os
+
+from urllib.parse import urlsplit
+import asyncpg
+from nexus_core.storage.models import metadata
+
+
+async def verify():
+    connection = dict(
+        user="postgres",
+        password=os.environ["POSTGRES_PASSWORD"],
+        host="127.0.0.1",
+        port=urlsplit(os.environ["DATABASE_URL"]).port,
+    )
+    source = await asyncpg.connect(database="postgres", **connection)
+    restored = await asyncpg.connect(database="nexus_restore", **connection)
+    try:
+        records = 0
+        for table in metadata.sorted_tables:
+            query = f'SELECT * FROM "{table.name}" ORDER BY id'
+            rows = await source.fetch(query)
+            if rows != await restored.fetch(query):
+                raise RuntimeError(f"Recovery mismatch in {table.name}")
+            records += len(rows)
+        if not records:
+            raise RuntimeError("No test records were restored")
+        print(f"Restore matched {len(metadata.tables)} tables and {records} synthetic records")
+    finally:
+        await source.close()
+        await restored.close()
+
+
+asyncio.run(verify())
+PY
