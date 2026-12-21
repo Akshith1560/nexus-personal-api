@@ -22,6 +22,7 @@ from starlette.exceptions import HTTPException
 from .auth.router import router
 from .cache.factory import cache
 from .config import Settings
+from .contract import NexusAPI
 from .middleware.idempotency import Replay
 from .modules import catalog, profile
 from .storage.factory import storage
@@ -57,7 +58,7 @@ def create_app(settings: Settings) -> FastAPI:
             await backend.close()
             await store.close()
 
-    app = FastAPI(title="Nexus Personal API", version="1.0.0", lifespan=lifespan)
+    app = NexusAPI(title="Nexus Personal API", version="1.0.0", lifespan=lifespan)
     windows: TTLCache[str, deque[float]] = TTLCache(10000, 60)
     app.state.settings = settings
     app.include_router(router)
@@ -90,7 +91,7 @@ def create_app(settings: Settings) -> FastAPI:
             raise HTTPException(429, "Request limit reached.")
 
     app.state.check_limit = check_limit
-    replay = Replay()
+    app.state.replay = Replay()
 
     @app.exception_handler(HTTPException)
     async def http_error(req: Request, error: HTTPException) -> Response:
@@ -128,15 +129,14 @@ def create_app(settings: Settings) -> FastAPI:
         auth = req.url.path.startswith("/v1/auth")
         try:
             check_limit(req, "ip:" + peer, settings.rate_limit_rpm)
-            if auth:
-                res = await next_handler(req)
-            else:
-                res = await replay.handle(req, next_handler, problem)
+            res = await next_handler(req)
         except HTTPException as exc:
             res = await http_error(req, exc)
         except Exception:  # noqa: BLE001 - redact exception payloads at the HTTP boundary
             logging.getLogger(__name__).error("Request failed %s", req.state.id)
             res = problem(req, 500, "Internal Server Error", "Request failed.")
+        if getattr(req.state, "replayed", False):
+            res.headers["X-Idempotent-Replay"] = "true"
         if auth or req.url.path in {"/ready", "/health"}:
             res.headers["Cache-Control"] = "no-store"
         if req.url.path.startswith("/v1/catalog"):

@@ -11,6 +11,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from ..auth.dependencies import require, store
 from ..auth.router import Result, response
+from ..middleware.idempotency import idempotent
 from ..storage.models import metadata, now
 
 router = APIRouter(prefix="/v1/profile", tags=["Profile"])
@@ -116,7 +117,7 @@ async def status(req: Request) -> Result:
     return response(req, await presence(req))
 
 
-@router.put("/status")
+@idempotent(router, "PUT", "/status")
 async def update(req: Request, body: Status, writer: Writer) -> Result:
     values = body.model_dump(exclude={"ttl_minutes"})
     values["expires_at"] = now() + timedelta(minutes=body.ttl_minutes)

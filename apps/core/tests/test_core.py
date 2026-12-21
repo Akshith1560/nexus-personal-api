@@ -36,16 +36,23 @@ def test_limits():
         )
 
 
-def test_replay():
-    app = create_app(Settings())
+def test_replay(api):
+    from fastapi import Depends, Request
+
+    from nexus_core.auth.dependencies import require
+    from nexus_core.middleware.idempotency import idempotent
+
+    client, root = api
     writes = []
 
-    @app.post("/write")
-    async def write(value: dict):
+    @idempotent(client.app.router, "POST", "/write")
+    async def write(
+        req: Request, value: dict, writer: str = Depends(require("hub:write"))
+    ):
         writes.append(value)
         return value
 
-    client = TestClient(app, headers={"Idempotency-Key": "one"})
+    client.headers.update({**root, "Idempotency-Key": "one"})
     assert client.post("/write", json={}).status_code == 200
     assert client.post("/write", json={}).headers["x-idempotent-replay"] == "true"
     assert client.post("/write", json={"new": True}).status_code == 409

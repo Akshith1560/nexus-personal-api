@@ -15,6 +15,7 @@ from sqlalchemy import select
 
 from ..auth.dependencies import require, store
 from ..auth.router import Result, response
+from ..middleware.idempotency import idempotent
 from ..storage.models import catalog_items as items
 from ..storage.models import now, webhook_deliveries, webhooks
 
@@ -164,7 +165,7 @@ async def detail(req: Request, ident: str) -> Result:
     return response(req, row)
 
 
-@router.post("", status_code=201)
+@idempotent(router, "POST", "", status_code=201)
 async def create(req: Request, body: Item, writer: Writer) -> Result:
     return response(
         req, await store(req).create("catalog_items", body.model_dump(mode="json"))
