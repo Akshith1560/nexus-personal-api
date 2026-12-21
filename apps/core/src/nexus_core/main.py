@@ -25,7 +25,10 @@ from .config import Settings
 from .contract import NexusAPI
 from .middleware.idempotency import Replay
 from .modules import catalog, profile
+from .modules.hub.expenses import router as expenses_router
+from .modules.hub.habits import router as habits_router
 from .modules.hub.router import router as hub_router
+from .modules.hub.transfer import router as transfer_router
 from .storage.factory import storage
 
 
@@ -66,6 +69,9 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(profile.router)
     app.include_router(catalog.router)
     app.include_router(hub_router)
+    app.include_router(habits_router)
+    app.include_router(expenses_router)
+    app.include_router(transfer_router)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,

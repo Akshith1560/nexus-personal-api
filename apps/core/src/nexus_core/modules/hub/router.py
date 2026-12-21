@@ -96,12 +96,23 @@ class NoteFilters(Filters):
     is_pinned: bool | None = None
 
 
-async def listing(req: Request, table: Table, filters: Filters) -> Result:
-    stmt = select(table)
+async def listing(
+    req: Request, table: Table, filters: Filters, stmt: Any = None
+) -> Result:
+    if stmt is None:
+        stmt = select(table)
     if not filters.include_deleted:
         stmt = stmt.where(table.c.deleted_at.is_(None))
     if filters.q:
-        stmt = stmt.where(table.c.title.icontains(filters.q, autoescape=True))
+        stmt = stmt.where(
+            (
+                table.c.name
+                if table.name == "habits"
+                else table.c.merchant
+                if table.name == "expenses"
+                else table.c.title
+            ).icontains(filters.q, autoescape=True)
+        )
     for name in ("is_read", "is_favorite", "is_pinned"):
         flag = getattr(filters, name, None)
         if flag is not None:

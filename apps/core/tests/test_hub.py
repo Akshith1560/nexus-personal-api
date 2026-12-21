@@ -182,3 +182,174 @@ def test_enrichment_never_follows_redirects_or_saves_failed_reads(
     assert res.status_code == 422
     assert calls == [("https://example.org/", False)]
     assert c.get(book, params={"q": marker}, headers=h).json()["data"] == []
+
+
+def test_habit_lifecycle(api):
+    from datetime import UTC, datetime, timedelta
+
+    c, h = api
+    base = "/v1/hub/habits"
+    name = uuid4().hex
+    body = {"name": name, "target_per_period": 2}
+    assert c.post(base, headers=scope(c, h, "hub:read"), json=body).status_code == 403
+    habit = c.post(base, headers=h, json=body).json()["data"]
+    path = base + "/" + habit["id"]
+    assert (
+        c.get(base, headers=h, params={"q": name}).json()["data"][0]["id"]
+        == habit["id"]
+    )
+    today = datetime.now(UTC).date()
+
+    def check(day, count):
+        return c.post(
+            path + "/checkin",
+            headers=h,
+            json={"logged_date": day.isoformat(), "count": count},
+        )
+
+    assert check(today + timedelta(days=1), 1).status_code == 422
+    assert check(today, 1).json()["data"]["id"] == check(today, 2).json()["data"]["id"]
+    assert check(today - timedelta(days=1), 2).status_code == 200
+    stats = c.get(path + "/stats", headers=h).json()["data"]
+    assert stats["current_streak"] == stats["longest_streak"] == 2
+    assert stats["period_count"] == 2
+    assert len(stats["heatmap"]) == 90
+    assert stats["completion_rate_30d"] == 1
+    assert check(today, 0).status_code == 200
+    assert c.get(path + "/stats", headers=h).json()["data"]["current_streak"] == 1
+    assert c.patch(path, headers=h, json={"is_archived": True}).is_success
+    assert check(today, 2).status_code == 409
+    assert c.delete(path, headers=h).is_success
+    assert c.get(path + "/stats", headers=h).status_code == 404
+
+
+def test_week_counts():
+    from datetime import date, timedelta
+
+    from nexus_core.modules.hub.habits import calculate
+
+    monday = date(2026, 1, 5)
+    counts = {monday: 2, monday + timedelta(days=6): 1, monday + timedelta(days=7): 3}
+    result = calculate(monday + timedelta(days=14), monday, "weekly", 3, counts)
+    assert result["current_streak"] == 2
+    assert result["completion_rate_30d"] == 0.6667
+    assert (
+        calculate(monday + timedelta(days=21), monday, "weekly", 3, counts)[
+            "current_streak"
+        ]
+        == 0
+    )
+
+
+def test_expense_summary(api):
+    c, h = api
+    path = "/v1/hub/expenses"
+
+    def add(amount, currency="USD", day="2024-02-03"):
+        return c.post(
+            path,
+            headers=h,
+            json={
+                "amount_minor": amount,
+                "currency": currency,
+                "category": "Travel",
+                "spent_at": day + "T10:00:00Z",
+            },
+        )
+
+    for invalid in [0, -1, 1.5, True, "10"]:
+        assert add(invalid).status_code == 422
+    assert add(10, "ZZZ").status_code == 422
+    assert add(100, "USD", "2024-01-31").is_success
+    first = add(2900)
+    assert first.status_code == 201
+    assert add(300, "JPY").is_success
+    assert add(1234, "KWD").is_success
+    summary = c.get(path + "/summary?month=2024-02", headers=h).json()["data"][
+        "currencies"
+    ]
+    assert summary["USD"] == {
+        "total_minor": 2900,
+        "formatted": "USD 29.00",
+        "categories": {"Travel": 2900},
+        "daily_average_minor": "100.00",
+        "previous_minor": 100,
+        "delta_minor": 2800,
+    }
+    assert summary["JPY"]["formatted"] == "JPY 300"
+    assert summary["KWD"]["formatted"] == "KWD 1.234"
+    item = path + "/" + first.json()["data"]["id"]
+    assert c.patch(item, json={"amount_minor": 12}, headers=h).is_success
+    assert (
+        c.get(path + "?currency=USD&month=2024-02", headers=h).json()["data"][0][
+            "amount_minor"
+        ]
+        == 12
+    )
+    assert c.delete(item, headers=h).is_success
+    assert not c.get(path + "?currency=USD&month=2024-02", headers=h).json()["data"]
+
+
+def test_portability(api):
+    import csv
+    import io
+    import json
+
+    from fastapi.testclient import TestClient
+
+    from nexus_core.main import Settings, create_app
+
+    c, h = api
+    base = "/v1/hub/"
+    assert c.get(base + "export").status_code == 401
+    assert (
+        c.post(base + "import", json={}, headers=scope(c, h, "hub:read")).status_code
+        == 403
+    )
+    assert c.get(base + "export", headers=scope(c, h, "hub:write")).status_code == 403
+
+    def create(kind, data):
+        res = c.post(base + kind, json=data, headers=h)
+        assert res.is_success, res.text
+        return res.json()["data"]["id"]
+
+    create("bookmarks", {"url": "https://example.org", "title": "=Safe"})
+    gone = create("notes", {"title": "Hidden"})
+    c.patch(notes + "/" + gone, headers=h, json={"content_md": "Deleted"})
+    c.delete(notes + "/" + gone, headers=h)
+    note = create("notes", {"title": "Portable", "content_md": "Before"})
+    c.patch(notes + "/" + note, headers=h, json={"content_md": "After"})
+    habit = create("habits", {"name": "Learn"})
+    create("habits/" + habit + "/checkin", {"count": 2})
+    create("expenses", {"amount_minor": 500, "currency": "EUR", "category": "Travel"})
+    bundle = c.get(base + "export", headers=h).json()["data"]
+    assert all(bundle.values())
+    assert "api_keys" not in bundle and gone not in json.dumps(bundle)
+    csvres = c.get(base + "export?format=csv", headers=h)
+    assert csvres.headers["content-type"].startswith("text/csv")
+    for kind, record in list(csv.reader(io.StringIO(csvres.text)))[1:]:
+        assert json.loads(record) in bundle[kind]
+    with TestClient(
+        create_app(
+            Settings(
+                storage_mode="memory",
+                cache_mode="memory",
+                master_api_key=h["X-API-Key"],
+            )
+        )
+    ) as dest:
+        result = dest.post(base + "import", headers=h, json=bundle)
+        assert result.status_code == 200, result.text
+        assert dest.get(base + "export", headers=h).json()["data"] == bundle
+        assert (
+            dest.post(
+                base + "import", headers=h, json=bundle | {"habits": []}
+            ).status_code
+            == 422
+        )
+        bundle["bookmarks"][0]["id"] = str(uuid4())
+        assert dest.post(base + "import", headers=h, json=bundle).status_code == 409
+        assert (
+            dest.get(book + "/" + bundle["bookmarks"][0]["id"], headers=h).status_code
+            == 404
+        )

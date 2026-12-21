@@ -499,3 +499,40 @@ input[type="checkbox"] {
     padding: 6px 1px;
   }
 }
+.heat {
+  margin-top: 18px;
+  display: grid;
+  grid-template-columns: repeat(30, 1fr);
+  gap: 4px;
+  max-width: 620px;
+}
+.heat span {
+  aspect-ratio: 1;
+  border-radius: 4px;
+  background: var(--line);
+}
+.heat [data-done="true"] {
+  background: var(--mint);
+}
+.checkin input {
+  width: 104px;
+}
+.checkin label {
+  flex-wrap: wrap;
+}
+@media (max-width: 580px) {
+  .heat {
+    grid-template-columns: repeat(15, 1fr);
+  }
+}
+.hub label {
+  flex-wrap: wrap;
+}
+.hub input[type="file"] {
+  padding: 10px;
+  width: 100%;
+  max-width: 100%;
+}
+.hub .filters label input {
+  max-width: 100%;
+}

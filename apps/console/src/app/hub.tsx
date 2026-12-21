@@ -12,6 +12,10 @@ import {
   Pencil,
   Plus,
 } from "lucide-react";
+import { Expenses } from "./expenses";
+import { Transfer } from "./transfer";
+import { Habits } from "./habits";
+import { CalendarCheck } from "lucide-react";
 import { base, demo } from "../lib/env";
 
 type Kind = "bookmarks" | "notes";
@@ -36,6 +40,11 @@ type Result = {
 };
 const path = "/v1/hub/";
 export function Hub({ secret }: { secret: string }) {
+  const [panel, switchPanel] = useState<
+    "entries" | "habits" | "expenses" | "transfer"
+  >("entries");
+  const habits = panel === "habits";
+  const entries = panel === "entries";
   const [kind, choose] = useState<Kind>("bookmarks");
   const [samples, setSamples] = useState<Record<Kind, Entry[]>>({
     bookmarks: [],
@@ -173,280 +182,341 @@ export function Hub({ secret }: { secret: string }) {
           <button
             key={k}
             disabled={busy}
-            aria-pressed={kind === k}
-            onClick={() => change(k)}
+            aria-pressed={entries && kind === k}
+            onClick={() => {
+              switchPanel("entries");
+              change(k);
+            }}
           >
             {k === "bookmarks" ? <Bookmark /> : <NotebookPen />}
             {k === "bookmarks" ? "Bookmarks" : "Notes"}
           </button>
         ))}
         <button
-          className="primary"
           disabled={busy}
-          onClick={() => {
-            edit({});
-            show(null);
-          }}
+          aria-pressed={habits}
+          onClick={() => switchPanel("habits")}
         >
-          <Plus />
-          New {noun}
+          <CalendarCheck />
+          Habits
         </button>
-      </div>
-      {error && (
-        <p role="alert">
-          {error}{" "}
-          {!demo && <button onClick={() => task(() => load())}>Reload</button>}
-        </p>
-      )}
-      {draft && (
-        <form
-          className="editor"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const form = new FormData(e.currentTarget);
-            const title = String(form.get("title")).trim();
-            const tags = String(form.get("tags"))
-              .split(",")
-              .map((x) => x.trim())
-              .filter(Boolean);
-            if (!title) {
-              fail("Enter a title.");
-              return;
-            }
-            const url = String(form.get("url"));
-            if (marks) {
-              try {
-                const link = new URL(url);
-                if (
-                  !["http:", "https:"].includes(link.protocol) ||
-                  link.username ||
-                  link.password
-                )
-                  throw Error();
-              } catch {
-                fail("Enter an HTTP or HTTPS URL without credentials.");
-                return;
-              }
-            }
-            save(
-              {
-                title,
-                tags,
-                ...(marks
-                  ? { url, description: String(form.get("body")) }
-                  : { content_md: String(form.get("body")) }),
-              },
-              draft,
-              "save",
-              form.has("enrich"),
-            );
-          }}
-          key={draft.id ?? "new"}
+        <button
+          disabled={busy}
+          aria-pressed={panel === "expenses"}
+          onClick={() => switchPanel("expenses")}
         >
-          <label>
-            Title
-            <input
-              name="title"
-              required
-              maxLength={300}
-              defaultValue={draft.title}
-            />
-          </label>
-          {marks && (
-            <label>
-              URL
-              <input
-                name="url"
-                type="url"
-                required
-                placeholder="https://"
-                defaultValue={draft.url}
-              />
-            </label>
-          )}
-          <label>
-            {marks ? "Description" : "Markdown"}
-            <textarea
-              name="body"
-              rows={marks ? 3 : 7}
-              maxLength={marks ? 4000 : 100000}
-              defaultValue={marks ? draft.description : draft.content_md}
-            />
-          </label>
-          <label>
-            Tags
-            <input
-              name="tags"
-              placeholder="Comma separated"
-              defaultValue={draft.tags?.join(", ")}
-            />
-          </label>
-          {marks && !demo && !draft.id && (
-            <label>
-              <input type="checkbox" name="enrich" />
-              Fetch missing description from this site
-            </label>
-          )}
-          <div className="row">
-            <button className="primary" disabled={busy}>
-              Save {noun}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                edit(null);
-                fail("");
-              }}
-            >
-              Cancel
-            </button>
-          </div>
-        </form>
+          Expenses
+        </button>
+        {!demo && (
+          <button
+            disabled={busy}
+            aria-pressed={panel === "transfer"}
+            onClick={() => switchPanel("transfer")}
+          >
+            Transfer
+          </button>
+        )}
+        {entries && (
+          <button
+            className="primary"
+            disabled={busy}
+            onClick={() => {
+              edit({});
+              show(null);
+            }}
+          >
+            <Plus />
+            New {noun}
+          </button>
+        )}
+      </div>
+      {(demo || panel === "expenses") && (
+        <div hidden={panel !== "expenses"}>
+          <Expenses secret={secret} />
+        </div>
       )}
-      {!draft && (
+      {panel === "transfer" && (
+        <Transfer
+          secret={secret}
+          onImported={() => {
+            edit(null);
+            show(null);
+            void task(() => load());
+          }}
+        />
+      )}
+      {(demo || habits) && (
+        <div hidden={!habits}>
+          <Habits secret={secret} />
+        </div>
+      )}
+      {entries && (
         <>
-          <div className="row filters">
-            <input
-              type="search"
-              aria-label="Search loaded entries"
-              placeholder="Search loaded entries"
-              value={query}
-              onChange={(e) => search(e.target.value)}
-            />
-            <select
-              aria-label="Filter entries"
-              value={filter}
-              onChange={(e) => select(e.target.value)}
-            >
-              {(marks
-                ? ["All", "Favorites", "Unread", "Trash"]
-                : ["All", "Pinned"]
-              ).map((f) => (
-                <option key={f}>{f}</option>
-              ))}
-            </select>
-          </div>
-          {busy && <p role="status">Updating Hub…</p>}
-          {!visible.length && !busy && !error && (
-            <p>
-              {query || filter !== "All"
-                ? "No matches in this view."
-                : "No " + kind + " yet."}
+          {error && (
+            <p role="alert">
+              {error}{" "}
+              {!demo && (
+                <button onClick={() => task(() => load())}>Reload</button>
+              )}
             </p>
           )}
-          {visible.map((x) => (
-            <article key={x.id}>
-              <h2>
-                {x.url ? (
-                  <a href={x.url} target="_blank" rel="noopener noreferrer">
-                    {x.title}
-                  </a>
-                ) : (
-                  x.title
-                )}
-              </h2>
-              <p>
-                {x.url ? new URL(x.url).hostname : "Version " + x.version}{" "}
-                {x.tags.map((t) => " #" + t).join("")}
-              </p>
-              {(x.content_md || x.description) && (
-                <p className="textbody">{x.content_md || x.description}</p>
+          {draft && (
+            <form
+              className="editor"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const form = new FormData(e.currentTarget);
+                const title = String(form.get("title")).trim();
+                const tags = String(form.get("tags"))
+                  .split(",")
+                  .map((x) => x.trim())
+                  .filter(Boolean);
+                if (!title) {
+                  fail("Enter a title.");
+                  return;
+                }
+                const url = String(form.get("url"));
+                if (marks) {
+                  try {
+                    const link = new URL(url);
+                    if (
+                      !["http:", "https:"].includes(link.protocol) ||
+                      link.username ||
+                      link.password
+                    )
+                      throw Error();
+                  } catch {
+                    fail("Enter an HTTP or HTTPS URL without credentials.");
+                    return;
+                  }
+                }
+                save(
+                  {
+                    title,
+                    tags,
+                    ...(marks
+                      ? { url, description: String(form.get("body")) }
+                      : { content_md: String(form.get("body")) }),
+                  },
+                  draft,
+                  "save",
+                  form.has("enrich"),
+                );
+              }}
+              key={draft.id ?? "new"}
+            >
+              <label>
+                Title
+                <input
+                  name="title"
+                  required
+                  maxLength={300}
+                  defaultValue={draft.title}
+                />
+              </label>
+              {marks && (
+                <label>
+                  URL
+                  <input
+                    name="url"
+                    type="url"
+                    required
+                    placeholder="https://"
+                    defaultValue={draft.url}
+                  />
+                </label>
+              )}
+              <label>
+                {marks ? "Description" : "Markdown"}
+                <textarea
+                  name="body"
+                  rows={marks ? 3 : 7}
+                  maxLength={marks ? 4000 : 100000}
+                  defaultValue={marks ? draft.description : draft.content_md}
+                />
+              </label>
+              <label>
+                Tags
+                <input
+                  name="tags"
+                  placeholder="Comma separated"
+                  defaultValue={draft.tags?.join(", ")}
+                />
+              </label>
+              {marks && !demo && !draft.id && (
+                <label>
+                  <input type="checkbox" name="enrich" />
+                  Fetch missing description from this site
+                </label>
               )}
               <div className="row">
-                {x.deleted_at ? (
-                  <button
-                    disabled={busy}
-                    onClick={() => save({}, x, "restore")}
-                  >
-                    <RotateCcw />
-                    Restore
-                  </button>
-                ) : (
-                  <>
-                    <button disabled={busy} onClick={() => edit(x)}>
-                      <Pencil />
-                      Edit
-                    </button>
-                    <button
-                      disabled={busy}
-                      aria-pressed={!!(marks ? x.is_favorite : x.is_pinned)}
-                      onClick={() =>
-                        save(
-                          marks
-                            ? { is_favorite: !x.is_favorite }
-                            : { is_pinned: !x.is_pinned },
-                          x,
-                        )
-                      }
-                    >
-                      {marks ? <Star /> : <Pin />}
-                      {marks ? "Favorite" : "Pin"}
-                    </button>
-                    {marks ? (
+                <button className="primary" disabled={busy}>
+                  Save {noun}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    edit(null);
+                    fail("");
+                  }}
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          )}
+          {!draft && (
+            <>
+              <div className="row filters">
+                <input
+                  type="search"
+                  aria-label="Search loaded entries"
+                  placeholder="Search loaded entries"
+                  value={query}
+                  onChange={(e) => search(e.target.value)}
+                />
+                <select
+                  aria-label="Filter entries"
+                  value={filter}
+                  onChange={(e) => select(e.target.value)}
+                >
+                  {(marks
+                    ? ["All", "Favorites", "Unread", "Trash"]
+                    : ["All", "Pinned"]
+                  ).map((f) => (
+                    <option key={f}>{f}</option>
+                  ))}
+                </select>
+              </div>
+              {busy && <p role="status">Updating Hub…</p>}
+              {!visible.length && !busy && !error && (
+                <p>
+                  {query || filter !== "All"
+                    ? "No matches in this view."
+                    : "No " + kind + " yet."}
+                </p>
+              )}
+              {visible.map((x) => (
+                <article key={x.id}>
+                  <h2>
+                    {x.url ? (
+                      <a href={x.url} target="_blank" rel="noopener noreferrer">
+                        {x.title}
+                      </a>
+                    ) : (
+                      x.title
+                    )}
+                  </h2>
+                  <p>
+                    {x.url ? new URL(x.url).hostname : "Version " + x.version}{" "}
+                    {x.tags.map((t) => " #" + t).join("")}
+                  </p>
+                  {(x.content_md || x.description) && (
+                    <p className="textbody">{x.content_md || x.description}</p>
+                  )}
+                  <div className="row">
+                    {x.deleted_at ? (
                       <button
                         disabled={busy}
-                        onClick={() => save({ is_read: !x.is_read }, x)}
+                        onClick={() => save({}, x, "restore")}
                       >
-                        <Check />
-                        {x.is_read ? "Mark unread" : "Mark read"}
+                        <RotateCcw />
+                        Restore
                       </button>
                     ) : (
-                      <button
-                        disabled={busy}
-                        onClick={() =>
-                          task(async () =>
-                            show(
-                              versions?.id === x.id
-                                ? null
-                                : {
-                                    id: x.id,
-                                    items: demo
-                                      ? (history[x.id] ?? [])
-                                      : (await api("/" + x.id + "/revisions"))
-                                          .data,
-                                  },
-                            ),
-                          )
-                        }
-                      >
-                        <History />
-                        History
-                      </button>
+                      <>
+                        <button disabled={busy} onClick={() => edit(x)}>
+                          <Pencil />
+                          Edit
+                        </button>
+                        <button
+                          disabled={busy}
+                          aria-pressed={!!(marks ? x.is_favorite : x.is_pinned)}
+                          onClick={() =>
+                            save(
+                              marks
+                                ? { is_favorite: !x.is_favorite }
+                                : { is_pinned: !x.is_pinned },
+                              x,
+                            )
+                          }
+                        >
+                          {marks ? <Star /> : <Pin />}
+                          {marks ? "Favorite" : "Pin"}
+                        </button>
+                        {marks ? (
+                          <button
+                            disabled={busy}
+                            onClick={() => save({ is_read: !x.is_read }, x)}
+                          >
+                            <Check />
+                            {x.is_read ? "Mark unread" : "Mark read"}
+                          </button>
+                        ) : (
+                          <button
+                            disabled={busy}
+                            onClick={() =>
+                              task(async () =>
+                                show(
+                                  versions?.id === x.id
+                                    ? null
+                                    : {
+                                        id: x.id,
+                                        items: demo
+                                          ? (history[x.id] ?? [])
+                                          : (
+                                              await api(
+                                                "/" + x.id + "/revisions",
+                                              )
+                                            ).data,
+                                      },
+                                ),
+                              )
+                            }
+                          >
+                            <History />
+                            History
+                          </button>
+                        )}
+                        <button
+                          disabled={busy}
+                          aria-label={"Delete " + x.title}
+                          onClick={() => {
+                            if (
+                              marks ||
+                              confirm("Delete this note and hide its history?")
+                            )
+                              save({}, x, "delete");
+                          }}
+                        >
+                          <Trash2 />
+                        </button>
+                      </>
                     )}
-                    <button
-                      disabled={busy}
-                      aria-label={"Delete " + x.title}
-                      onClick={() => {
-                        if (
-                          marks ||
-                          confirm("Delete this note and hide its history?")
-                        )
-                          save({}, x, "delete");
-                      }}
-                    >
-                      <Trash2 />
-                    </button>
-                  </>
-                )}
-              </div>
-              {versions?.id === x.id &&
-                (versions.items.length ? (
-                  versions.items.map((v) => (
-                    <pre key={v.version}>
-                      Version {v.version}
-                      {"\n"}
-                      {v.content_md}
-                    </pre>
-                  ))
-                ) : (
-                  <p>No previous versions.</p>
-                ))}
-            </article>
-          ))}
-          {cursor && (
-            <button disabled={busy} onClick={() => task(() => load(cursor))}>
-              Load more
-            </button>
+                  </div>
+                  {versions?.id === x.id &&
+                    (versions.items.length ? (
+                      versions.items.map((v) => (
+                        <pre key={v.version}>
+                          Version {v.version}
+                          {"\n"}
+                          {v.content_md}
+                        </pre>
+                      ))
+                    ) : (
+                      <p>No previous versions.</p>
+                    ))}
+                </article>
+              ))}
+              {cursor && (
+                <button
+                  disabled={busy}
+                  onClick={() => task(() => load(cursor))}
+                >
+                  Load more
+                </button>
+              )}
+            </>
           )}
         </>
       )}

@@ -42,3 +42,56 @@ for (const width of [320, 800, 1280]) {
     }
   });
 }
+
+test("Habit progress and archive", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 860 });
+  await page.goto("/");
+  const click = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await click("Hub");
+  await click("Habits");
+  await click("New habit");
+  await page.getByLabel("Habit name").fill("Practice guitar");
+  await page.getByLabel("Cadence").selectOption("weekly");
+  await page.getByLabel("Target per period").fill("3");
+  await click("Save habit");
+  await page.getByLabel("Today’s count").fill("3");
+  await click("Save check-in");
+  await expect(page.getByText("3 / 3 this week")).toBeVisible();
+  await expect(page.locator(".heat span")).toHaveCount(90);
+  await click("Archive");
+  await expect(page.getByLabel("Today’s count")).not.toBeVisible();
+  await click("Unarchive");
+  await expect(page.getByLabel("Today’s count")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    320,
+  );
+});
+
+test("Expenses keep currencies separate", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 860 });
+  await page.goto("/");
+  const click = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await click("Hub");
+  await click("Expenses");
+  for (const [code, amount] of [
+    ["USD", "12.05"],
+    ["JPY", "500"],
+  ]) {
+    await click("New expense");
+    await page.getByLabel("Currency").selectOption(code);
+    await page.getByLabel("Amount").fill(amount);
+    await page.getByLabel("Category").fill("Travel");
+    await click("Save expense");
+  }
+  await expect(
+    page.locator(".hub strong").filter({ hasText: "USD" }),
+  ).toHaveText(/USD\s+12.05/);
+  await expect(
+    page.locator(".hub strong").filter({ hasText: "JPY" }),
+  ).toHaveText(/JPY\s+500/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    320,
+  );
+});
