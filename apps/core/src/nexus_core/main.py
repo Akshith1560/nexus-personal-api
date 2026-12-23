@@ -24,7 +24,8 @@ from .cache.factory import cache
 from .config import Settings
 from .contract import NexusAPI
 from .middleware.idempotency import Replay
-from .modules import catalog, profile
+from .modules import catalog, profile, system
+from .modules.ai import ai_router, prompts_router
 from .modules.hub.expenses import router as expenses_router
 from .modules.hub.habits import router as habits_router
 from .modules.hub.router import router as hub_router
@@ -72,6 +73,9 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(habits_router)
     app.include_router(expenses_router)
     app.include_router(transfer_router)
+    app.include_router(prompts_router)
+    app.include_router(ai_router)
+    app.include_router(system.router)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
@@ -147,7 +151,7 @@ def create_app(settings: Settings) -> FastAPI:
             res.headers["X-Idempotent-Replay"] = "true"
         if auth or req.url.path in {"/ready", "/health"}:
             res.headers["Cache-Control"] = "no-store"
-        if req.url.path.startswith(("/v1/catalog", "/v1/hub")):
+        if req.url.path.startswith(("/v1/catalog", "/v1/hub", "/v1/ai", "/v1/system")):
             res.headers["Cache-Control"] = "private, no-store"
         res.headers.update(req.state.limits)
         res.headers["Strict-Transport-Security"] = "max-age=31536000"
