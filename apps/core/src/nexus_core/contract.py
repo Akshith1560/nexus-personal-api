@@ -64,6 +64,8 @@ class NexusAPI(FastAPI):
                             details["content"] = content(
                                 "application/json", {"type": "object"}
                             )
+                        elif path == "/v1/ai/stream":
+                            details["content"] = content("text/event-stream", string)
                         else:
                             original = (
                                 details.get("content", {})
