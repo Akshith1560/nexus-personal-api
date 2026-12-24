@@ -1,16 +1,22 @@
 from secrets import token_urlsafe
 from typing import Literal, Self
 
-from pydantic import Field, PositiveInt, SecretStr, model_validator
+from pydantic import Field, NonNegativeInt, PositiveInt, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    environment: Literal["development", "production"] = "development"
     storage_mode: Literal["memory", "sqlite", "postgres"] = "memory"
     cache_mode: Literal["memory", "redis"] = "memory"
     ai_provider: Literal["mock"] = "mock"
     rate_limit_rpm: PositiveInt = 120
+    trusted_proxy_hops: NonNegativeInt = 0
+    max_request_bytes: PositiveInt = 1_048_576
+    db_pool_size: PositiveInt = 5
+    db_max_overflow: NonNegativeInt = 10
+    db_pool_recycle: PositiveInt = 300
     database_url: str = ""
     redis_url: str = ""
 
@@ -26,6 +32,17 @@ class Settings(BaseSettings):
             ("redis://", "rediss://")
         ):
             raise ValueError("REDIS_URL required")
+        if self.environment == "production":
+            if self.storage_mode == "memory":
+                raise ValueError("STORAGE_MODE cannot be 'memory' in production")
+            if "jwt_secret" not in self.model_fields_set:
+                raise ValueError("JWT_SECRET must be explicitly set in production")
+            if not self.cors_origins or any(
+                origin.strip() == "*" for origin in self.cors_origins
+            ):
+                raise ValueError(
+                    "CORS_ORIGINS must list explicit trusted origins in production"
+                )
         return self
 
     master_api_key: SecretStr | None = Field(default=None, min_length=32)

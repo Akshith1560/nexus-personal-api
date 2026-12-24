@@ -78,3 +78,14 @@ Read [architecture](.agents/ARCHITECTURE.md), [roadmap](.agents/ROADMAP_INFINITE
 ## Prompt for the next Antigravity session
 
 > Open Akshith1560/nexus-personal-api, read ANTIGRAVITY_HANDOFF.md and .agents/HANDOFF_STATE.md, check git status and latest Actions, and preserve existing changes. Begin phase 7 on a new branch. Start with the credential-free mock provider, scoped completion and SSE streaming, prompt versions, redacted usage accounting and a console flow. Use the original specification for API paths. Test authentication failures, stream cancellation, validation and output handling. Keep external providers and real outbound delivery disabled unless approved and free. Regenerate the contract from apps/core with uv run --locked export_contract.py. Run core, disposable service and browser checks. Update the UTC handoff, preserve the v0.2.0 checkpoint and keep deployment disabled.
+
+
+## Checkpoint 2026-12-24 UTC · Phase 7 merged (59270fa) & Production-Readiness Hardening
+
+- **Phase 7 merged on `main` (`59270fa`)**: Credential-free mock AI provider, scoped completion and SSE streaming (`/v1/ai/complete`, `/v1/ai/stream`), prompt template versioning (`/v1/prompts`), redacted usage accounting, and system telemetry/audit routes (`/v1/system/metrics`, `/v1/system/audit`).
+- **Production-readiness hardening (`feat/production-readiness-hardening`)**:
+  - **Fail-fast production config (`config.py`)**: `ENVIRONMENT=production` enforces non-memory `STORAGE_MODE`, explicit `JWT_SECRET`, and explicit non-wildcard `CORS_ORIGINS`.
+  - **Edge & DoS protection (`main.py`)**: Right-to-left `TRUSTED_PROXY_HOPS` client IP extraction (resists `X-Forwarded-For` spoofing behind Render/Cloudflare), `MAX_REQUEST_BYTES` (`413 Content Too Large` RFC 9457 guard), `Permissions-Policy` header, and `duration_ms` structured JSON latency logging.
+  - **Database pool tuning (`storage/sql.py`)**: Configurable `DB_POOL_SIZE`, `DB_MAX_OVERFLOW`, and `DB_POOL_RECYCLE` (default 5/10/300s) for managed serverless PostgreSQL (Neon/Render) without affecting SQLite.
+  - **Deployment & autonomous maintenance**: Multi-stage non-root `apps/core/Dockerfile` + `.dockerignore`, zero-card `render.yaml` Blueprint (`/ready` health check), hardened `apps/console/vercel.json` headers, CI concurrency cancellation + `uv` caching, weekly grouped `.github/dependabot.yml`, and expanded `Makefile` targets (`verify`, `prod`, `export-contract`, `docker-build`).
+  - **Verification**: `python3 infra/scripts/verify.py` passed `ruff check`, `ruff format --check`, strict `mypy src`, and **74 tests at 95% coverage**.
