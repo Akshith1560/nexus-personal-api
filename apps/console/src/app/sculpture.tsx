@@ -3,6 +3,7 @@ import { Canvas, useFrame } from "@react-three/fiber";
 import { Environment, Lightformer, OrbitControls } from "@react-three/drei";
 import { useRef } from "react";
 import type { Group } from "three";
+
 function Knot({ fallback }: { fallback: () => void }) {
   const ref = useRef<Group>(null);
   const slow = useRef(0);
@@ -21,19 +22,20 @@ function Knot({ fallback }: { fallback: () => void }) {
         <mesh key={r}>
           <torusKnotGeometry args={[1.2, r, 240, 40, 2, 3]} />
           <meshPhysicalMaterial
-            color={i ? "#92dfff" : "#325bfc"}
-            metalness={i ? 0.1 : 0.76}
-            roughness={0.16}
+            color={i ? "#93c5fd" : "#1428a0"}
+            metalness={i ? 0.12 : 0.82}
+            roughness={0.14}
             clearcoat={1}
             transparent={!!i}
-            opacity={i ? 0.32 : 1}
-            iridescence={0.8}
+            opacity={i ? 0.34 : 1}
+            iridescence={0.85}
           />
         </mesh>
       ))}
     </group>
   );
 }
+
 export default function Sculpture({ fallback }: { fallback: () => void }) {
   return (
     <Canvas
@@ -43,14 +45,14 @@ export default function Sculpture({ fallback }: { fallback: () => void }) {
         gl.domElement.addEventListener("webglcontextlost", fallback)
       }
     >
-      <ambientLight intensity={0.7} />
+      <ambientLight intensity={0.75} />
       <Environment resolution={128}>
-        {["white", "#57eaff", "#ae79ff", "white", "#477fff", "white"].map(
+        {["#ffffff", "#2189ff", "#6ea8ff", "#ffffff", "#1428a0", "#ffffff"].map(
           (color, i) => (
             <Lightformer
               key={i}
               color={color}
-              intensity={i % 2 ? 5 : 3}
+              intensity={i % 2 ? 5.5 : 3.2}
               position={[Math.cos(i) * 4, Math.sin(i) * 4, i % 2 ? 2 : -2]}
               scale={[6, 0.9, 1]}
               onUpdate={(o) => o.lookAt(0, 0, 0)}

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   Activity,
   ArrowUpRight,
+  Bookmark,
   Box,
   ChevronRight,
   Command,
@@ -13,14 +14,15 @@ import {
   Radio,
   RefreshCw,
   SlidersHorizontal,
+  Sparkles,
   Terminal,
   Trash2,
   X,
 } from "lucide-react";
 import { base, demo } from "../lib/env";
-import { Hub } from "./hub";
-import { Bookmark } from "lucide-react";
+import { AiStudio } from "./ai";
 import { Art } from "./art";
+import { Hub } from "./hub";
 
 const paths = [
   "/health",
@@ -29,9 +31,17 @@ const paths = [
   "/v1/profile/status",
   "/v1/catalog",
   "/v1/catalog/stats",
+  "/v1/system/metrics",
 ];
-const navigation = ["Overview", "Playground", "API keys", "Catalog", "Hub"];
-const icons = [LayoutGrid, Terminal, KeyRound, Layers, Bookmark];
+const navigation = [
+  "Overview",
+  "Playground",
+  "API keys",
+  "Catalog",
+  "Hub",
+  "AI",
+];
+const icons = [LayoutGrid, Terminal, KeyRound, Layers, Bookmark, Sparkles];
 const states = ["offline", "coding", "building", "gaming", "listening", "away"];
 type Entry = { id: string; title: string; domain: string; status: string };
 type Key = {
@@ -46,9 +56,10 @@ const examples = ["Portal", "Arrival", "The Hobbit"].map((title, i) => ({
   domain: ["games", "movies", "books"][i],
   status: "planned",
 }));
+
 export default function Home() {
   const [tab, go] = useState(0),
-    [mode, setMode] = useState("dark"),
+    [mode, setMode] = useState("light"),
     [glass, setGlass] = useState("regular"),
     [art, setArt] = useState(true);
   const [secret, setSecret] = useState(""),
@@ -66,6 +77,7 @@ export default function Home() {
   const [panelOpen, setPanelOpen] = useState(false);
   const [panel, setPanel] = useState(""),
     dialog = useRef<HTMLDialogElement>(null);
+
   function open(name: string) {
     setPanel(name);
     setPanelOpen(true);
@@ -84,6 +96,7 @@ export default function Home() {
       cache: "no-store",
       headers: {
         ...((secret && url.startsWith("/v1/auth")) ||
+        (secret && url.startsWith("/v1/system")) ||
         (secret && method !== "GET")
           ? { "X-API-Key": secret }
           : {}),
@@ -129,6 +142,7 @@ export default function Home() {
     setState(presence.state);
     setItems(catalog);
   }
+
   useEffect(() => {
     function keyboard(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -150,11 +164,13 @@ export default function Home() {
       window.removeEventListener("offline", network);
     };
   }, []);
+
   function play(url: string) {
     setPath(url);
     setOutput("");
     select(1);
   }
+
   const sample = [
     { status: "ok" },
     { status: "ok" },
@@ -162,44 +178,52 @@ export default function Home() {
     { state },
     items,
     { total: items.length, by_status: { planned: items.length } },
+    { version: "1.0.0", ai_provider: "mock", storage_mode: "memory" },
   ];
+
   const access =
     !demo && !secret ? (
       <button onClick={() => open("Settings")}>
         Connect API key <ChevronRight />
       </button>
     ) : null;
+
   return (
     <div className="shell" data-theme={mode} data-glass={glass}>
-      <header>
-        <button className="brand" onClick={() => select(0)}>
-          <Box />
-          Nexus
-        </button>
-        <nav>
-          {navigation.map((name, i) => {
-            const Icon = icons[i];
-            return (
-              <button
-                key={name}
-                aria-current={tab === i ? "page" : undefined}
-                onClick={() => select(i)}
-              >
-                <Icon />
-                {name}
-              </button>
-            );
-          })}
-        </nav>
-        <div className="tools">
-          <button aria-label="Command menu" onClick={() => open("Jump to")}>
-            <Command /> K
+      <div className="topbar">
+        <header>
+          <button className="brand" onClick={() => select(0)}>
+            <span className="brand-mark" aria-hidden="true">
+              <Box />
+            </span>
+            NEXUS
           </button>
-          <button aria-label="Settings" onClick={() => open("Settings")}>
-            <SlidersHorizontal />
-          </button>
-        </div>
-      </header>
+          <nav aria-label="Primary navigation">
+            {navigation.map((name, i) => {
+              const Icon = icons[i];
+              return (
+                <button
+                  key={name}
+                  aria-current={tab === i ? "page" : undefined}
+                  onClick={() => select(i)}
+                >
+                  <Icon />
+                  {name}
+                </button>
+              );
+            })}
+          </nav>
+          <div className="tools">
+            <button aria-label="Command menu" onClick={() => open("Jump to")}>
+              <Command /> K
+            </button>
+            <button aria-label="Settings" onClick={() => open("Settings")}>
+              <SlidersHorizontal />
+            </button>
+          </div>
+        </header>
+      </div>
+
       <main id="main">
         {offline && <p role="status">Offline · Showing last loaded data</p>}
         {error && (
@@ -207,27 +231,35 @@ export default function Home() {
             {error} <button onClick={() => fail("")}>Dismiss</button>
           </p>
         )}
+
         {tab === 0 ? (
           <>
             <section className="hero">
               <div>
                 <small>
                   <i />
-                  {demo ? "Demo workspace" : "Live workspace"}
+                  {demo ? "Demo workspace" : "Live workspace"} · Nexus One
                 </small>
                 <h1>Personal API</h1>
-                <p>One place for your services, keys and collections.</p>
+                <p>
+                  One flagship control center for your services, scoped keys,
+                  private Hub, and AI workflows.
+                </p>
                 <div className="row">
                   <button className="primary" onClick={() => play(paths[0])}>
                     <Terminal /> Open playground
                   </button>
-                  <button onClick={() => select(2)}>
+                  <button
+                    className="secondary-stage"
+                    onClick={() => select(2)}
+                  >
                     Manage keys <ArrowUpRight />
                   </button>
                 </div>
               </div>
               <Art enabled={art} />
             </section>
+
             <div className="gridbox">
               <article>
                 <h2>
@@ -269,14 +301,55 @@ export default function Home() {
                 <p>Public collection · first 100</p>
               </article>
             </div>
-            <h2 className="section">Quick requests</h2>
-            {[paths[0], paths[2], paths[4]].map((url) => (
-              <button className="list" key={url} onClick={() => play(url)}>
-                <b>GET</b>
-                <code>{url}</code>
-                <ChevronRight />
-              </button>
-            ))}
+
+            <div className="section-header">
+              <h2 className="section">Explore the ecosystem</h2>
+            </div>
+            <div className="showcase-grid">
+              <div className="showcase-tile">
+                <div>
+                  <small>Private Workspace</small>
+                  <h3>Personal Hub</h3>
+                  <p>
+                    Bookmarks with optional metadata reads, versioned Markdown
+                    notes, 90-day habit heatmaps, and multi-currency expenses.
+                  </p>
+                </div>
+                <div className="row">
+                  <button className="primary" onClick={() => select(4)}>
+                    Open Hub <ChevronRight />
+                  </button>
+                </div>
+              </div>
+              <div className="showcase-tile">
+                <div>
+                  <small>Phase 7 · Mock-First</small>
+                  <h3>Nexus AI &amp; System</h3>
+                  <p>
+                    Scoped completions, immutable prompt versions, redacted
+                    usage accounting, and live system metrics.
+                  </p>
+                </div>
+                <div className="row">
+                  <button className="primary" onClick={() => select(5)}>
+                    Launch AI Studio <ChevronRight />
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="section-header">
+              <h2 className="section">Quick requests</h2>
+            </div>
+            <div className="list-card">
+              {[paths[0], paths[2], paths[4], paths[6]].map((url) => (
+                <button className="list" key={url} onClick={() => play(url)}>
+                  <b>GET</b>
+                  <code>{url}</code>
+                  <ChevronRight />
+                </button>
+              ))}
+            </div>
           </>
         ) : (
           <>
@@ -284,6 +357,8 @@ export default function Home() {
             <h1>{navigation[tab]}</h1>
             {tab === 4 ? (
               access
+            ) : tab === 5 ? (
+              access || <AiStudio secret={secret} />
             ) : tab === 1 ? (
               <article>
                 <div className="row">
@@ -378,6 +453,9 @@ export default function Home() {
                         <option value="hub:read,hub:write">
                           Read and edit Hub
                         </option>
+                        <option value="ai:invoke,system:read">
+                          AI &amp; System read
+                        </option>
                       </select>
                       <button className="primary" disabled={busy}>
                         Create key
@@ -450,12 +528,88 @@ export default function Home() {
             )}
           </>
         )}
+
         {(demo || (tab === 4 && !access && !panelOpen)) && (
           <div hidden={tab !== 4}>
             <Hub secret={secret} />
           </div>
         )}
       </main>
+
+      <footer className="site-footer">
+        <div className="footer-inner">
+          <div className="footer-col">
+            <h3>Platform</h3>
+            <ul>
+              <li>
+                <button onClick={() => select(0)}>Overview</button>
+              </li>
+              <li>
+                <button onClick={() => select(1)}>API Playground</button>
+              </li>
+              <li>
+                <button onClick={() => select(3)}>Public Catalog</button>
+              </li>
+              <li>
+                <button onClick={() => select(5)}>AI Studio</button>
+              </li>
+            </ul>
+          </div>
+          <div className="footer-col">
+            <h3>Personal Hub</h3>
+            <ul>
+              <li>
+                <button onClick={() => select(4)}>Bookmarks &amp; Notes</button>
+              </li>
+              <li>
+                <button onClick={() => select(4)}>Habit Heatmaps</button>
+              </li>
+              <li>
+                <button onClick={() => select(4)}>Multi-Currency Expenses</button>
+              </li>
+              <li>
+                <button onClick={() => select(4)}>JSON &amp; CSV Transfer</button>
+              </li>
+            </ul>
+          </div>
+          <div className="footer-col">
+            <h3>Security &amp; Access</h3>
+            <ul>
+              <li>
+                <button onClick={() => select(2)}>Scoped API Keys</button>
+              </li>
+              <li>
+                <button onClick={() => open("Live status")}>
+                  Presence Controls
+                </button>
+              </li>
+              <li>
+                <button onClick={() => open("Settings")}>
+                  Display &amp; Accessibility
+                </button>
+              </li>
+            </ul>
+          </div>
+          <div className="footer-col">
+            <h3>Architecture</h3>
+            <ul>
+              <li>FastAPI Core · OpenAPI 3.1</li>
+              <li>RFC 9457 Problem Details</li>
+              <li>Zero-Card Cloud Ready</li>
+              <li>One UI Accessibility · WCAG AA</li>
+            </ul>
+          </div>
+        </div>
+        <div className="footer-bottom">
+          <span>NEXUS Personal API · Flagship Edition</span>
+          <span>
+            {demo
+              ? "Simulated Demo Mode · No credentials stored"
+              : "Live API Mode · Keys stay in tab memory"}
+          </span>
+        </div>
+      </footer>
+
       <dialog
         onClose={() => setPanelOpen(false)}
         ref={dialog}
@@ -472,8 +626,8 @@ export default function Home() {
             <label>
               Theme
               <select value={mode} onChange={(e) => setMode(e.target.value)}>
-                <option>dark</option>
                 <option>light</option>
+                <option>dark</option>
                 <option>contrast</option>
               </select>
             </label>
