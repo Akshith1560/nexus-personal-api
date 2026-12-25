@@ -1,544 +1,318 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+
+import Link from "next/link";
 import {
   Activity,
   ArrowUpRight,
-  Box,
+  Bookmark,
   ChevronRight,
-  Command,
+  Cpu,
   KeyRound,
   Layers,
-  LayoutGrid,
-  Play,
   Radio,
   RefreshCw,
+  ShieldCheck,
   SlidersHorizontal,
+  Sparkles,
   Terminal,
-  Trash2,
-  X,
 } from "lucide-react";
-import { base, demo } from "../lib/env";
-import { Hub } from "./hub";
-import { Bookmark } from "lucide-react";
+import { useNexus } from "../lib/nexus-context";
 import { Art } from "./art";
+import { StatusPill } from "../components/StateViews";
 
-const paths = [
-  "/health",
-  "/ready",
-  "/v1/profile",
-  "/v1/profile/status",
-  "/v1/catalog",
-  "/v1/catalog/stats",
-];
-const navigation = ["Overview", "Playground", "API keys", "Catalog", "Hub"];
-const icons = [LayoutGrid, Terminal, KeyRound, Layers, Bookmark];
-const states = ["offline", "coding", "building", "gaming", "listening", "away"];
-type Entry = { id: string; title: string; domain: string; status: string };
-type Key = {
-  id: string;
-  name: string;
-  key_prefix: string;
-  revoked_at?: string;
-};
-const examples = ["Portal", "Arrival", "The Hobbit"].map((title, i) => ({
-  id: String(i),
-  title,
-  domain: ["games", "movies", "books"][i],
-  status: "planned",
-}));
-export default function Home() {
-  const [tab, go] = useState(0),
-    [mode, setMode] = useState("dark"),
-    [glass, setGlass] = useState("regular"),
-    [art, setArt] = useState(true);
-  const [secret, setSecret] = useState(""),
-    [keys, setKeys] = useState<Key[]>([]),
-    [fresh, setFresh] = useState(""),
-    [items, setItems] = useState<Entry[]>(demo ? examples : []);
-  const [state, setState] = useState("offline"),
-    [health, setHealth] = useState(demo ? "Simulated" : "Connecting"),
-    [latency, setLatency] = useState("—");
-  const [path, setPath] = useState(paths[0]),
-    [output, setOutput] = useState(""),
-    [error, fail] = useState(""),
-    [busy, setBusy] = useState(false),
-    [offline, setOffline] = useState(false);
-  const [panelOpen, setPanelOpen] = useState(false);
-  const [panel, setPanel] = useState(""),
-    dialog = useRef<HTMLDialogElement>(null);
-  function open(name: string) {
-    setPanel(name);
-    setPanelOpen(true);
-    dialog.current?.showModal();
-  }
-  function select(i: number) {
-    go(i);
-    setFresh("");
-    fail("");
-    dialog.current?.close();
-  }
-  async function request(url: string, method = "GET", body?: object) {
-    const res = await fetch(base + url, {
-      method,
-      signal: AbortSignal.timeout(8000),
-      cache: "no-store",
-      headers: {
-        ...((secret && url.startsWith("/v1/auth")) ||
-        (secret && method !== "GET")
-          ? { "X-API-Key": secret }
-          : {}),
-        ...(body ? { "Content-Type": "application/json" } : {}),
-      },
-      body: body ? JSON.stringify(body) : undefined,
-    });
-    const json = await res.json();
-    if (!res.ok) throw Error(json.detail || "Request failed");
-    return json.data;
-  }
-  async function run(action: () => Promise<void>) {
-    fail("");
-    setBusy(true);
-    try {
-      await action();
-    } catch (e) {
-      fail(e instanceof Error ? e.message : "Connection failed");
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function sync() {
-    if (demo) {
-      setHealth("Simulated");
-      setLatency("12 ms");
-      return;
-    }
-    const start = performance.now();
-    try {
-      await request("/health");
-      setLatency(Math.round(performance.now() - start) + " ms");
-      setHealth("Operational");
-    } catch (e) {
-      setHealth("Unavailable");
-      setLatency("—");
-      throw e;
-    }
-    const [presence, catalog] = await Promise.all([
-      request(paths[3]),
-      request(paths[4] + "?limit=100"),
-    ]);
-    setState(presence.state);
-    setItems(catalog);
-  }
-  useEffect(() => {
-    function keyboard(e: KeyboardEvent) {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        open("Jump to");
-      }
-    }
-    function network() {
-      setOffline(!navigator.onLine);
-    }
-    network();
-    window.addEventListener("keydown", keyboard);
-    window.addEventListener("online", network);
-    window.addEventListener("offline", network);
-    void run(sync);
-    return () => {
-      window.removeEventListener("keydown", keyboard);
-      window.removeEventListener("online", network);
-      window.removeEventListener("offline", network);
-    };
-  }, []);
-  function play(url: string) {
-    setPath(url);
-    setOutput("");
-    select(1);
-  }
-  const sample = [
-    { status: "ok" },
-    { status: "ok" },
-    { display_name: "Nexus", skills: ["Python", "TypeScript"] },
-    { state },
-    items,
-    { total: items.length, by_status: { planned: items.length } },
-  ];
-  const access =
-    !demo && !secret ? (
-      <button onClick={() => open("Settings")}>
-        Connect API key <ChevronRight />
-      </button>
-    ) : null;
+export default function OverviewPage() {
+  const {
+    connectionState,
+    health,
+    presence,
+    catalogCount,
+    metrics,
+    apiKey,
+    busy,
+    refreshAll,
+    enable3D,
+    reducedMotion,
+    setQuickControlOpen,
+  } = useNexus();
+
+  const healthLabel =
+    connectionState === "unconfigured"
+      ? "Not configured"
+      : connectionState === "connecting"
+        ? "Connecting..."
+        : connectionState === "disconnected"
+          ? "Disconnected"
+          : health.readiness === "ok"
+            ? "Operational"
+            : "Degraded";
+
+  const healthTone =
+    connectionState === "connected" && health.readiness === "ok"
+      ? "ok"
+      : connectionState === "disconnected"
+        ? "danger"
+        : "warn";
+
   return (
-    <div className="shell" data-theme={mode} data-glass={glass}>
-      <header>
-        <button className="brand" onClick={() => select(0)}>
-          <Box />
-          Nexus
-        </button>
-        <nav>
-          {navigation.map((name, i) => {
-            const Icon = icons[i];
-            return (
-              <button
-                key={name}
-                aria-current={tab === i ? "page" : undefined}
-                onClick={() => select(i)}
-              >
-                <Icon />
-                {name}
-              </button>
-            );
-          })}
-        </nav>
-        <div className="tools">
-          <button aria-label="Command menu" onClick={() => open("Jump to")}>
-            <Command /> K
-          </button>
-          <button aria-label="Settings" onClick={() => open("Settings")}>
-            <SlidersHorizontal />
-          </button>
-        </div>
-      </header>
-      <main id="main">
-        {offline && <p role="status">Offline · Showing last loaded data</p>}
-        {error && (
-          <p role="alert">
-            {error} <button onClick={() => fail("")}>Dismiss</button>
-          </p>
-        )}
-        {tab === 0 ? (
-          <>
-            <section className="hero">
-              <div>
-                <small>
-                  <i />
-                  {demo ? "Demo workspace" : "Live workspace"}
-                </small>
-                <h1>Personal API</h1>
-                <p>One place for your services, keys and collections.</p>
-                <div className="row">
-                  <button className="primary" onClick={() => play(paths[0])}>
-                    <Terminal /> Open playground
-                  </button>
-                  <button onClick={() => select(2)}>
-                    Manage keys <ArrowUpRight />
-                  </button>
-                </div>
-              </div>
-              <Art enabled={art} />
-            </section>
-            <div className="gridbox">
-              <article>
-                <h2>
-                  <Activity /> API health
-                  <button
-                    aria-label="Refresh health"
-                    disabled={busy}
-                    onClick={() => run(sync)}
-                  >
-                    <RefreshCw />
-                  </button>
-                </h2>
-                <strong>{health}</strong>
-                <p>Response time · {latency}</p>
-              </article>
-              <article>
-                <h2>
-                  <Radio /> Live status
-                  <button
-                    aria-label="Edit status"
-                    onClick={() => open("Live status")}
-                  >
-                    <ArrowUpRight />
-                  </button>
-                </h2>
-                <strong>{state}</strong>
-                <p>Public profile presence</p>
-              </article>
-              <article>
-                <h2>
-                  <Layers /> Catalog
-                  <button aria-label="View catalog" onClick={() => select(3)}>
-                    <ArrowUpRight />
-                  </button>
-                </h2>
-                <strong>
-                  {items.length} {items.length === 1 ? "item" : "items"}
-                </strong>
-                <p>Public collection · first 100</p>
-              </article>
-            </div>
-            <h2 className="section">Quick requests</h2>
-            {[paths[0], paths[2], paths[4]].map((url) => (
-              <button className="list" key={url} onClick={() => play(url)}>
-                <b>GET</b>
-                <code>{url}</code>
-                <ChevronRight />
-              </button>
-            ))}
-          </>
-        ) : (
-          <>
-            <small>{demo ? "Demo workspace" : "Live workspace"}</small>
-            <h1>{navigation[tab]}</h1>
-            {tab === 4 ? (
-              access
-            ) : tab === 1 ? (
-              <article>
-                <div className="row">
-                  <b>GET</b>
-                  <select
-                    aria-label="Endpoint"
-                    value={path}
-                    onChange={(e) => {
-                      setPath(e.target.value);
-                      setOutput("");
-                    }}
-                  >
-                    {paths.map((p) => (
-                      <option key={p}>{p}</option>
-                    ))}
-                  </select>
-                  <button
-                    className="primary"
-                    disabled={busy}
-                    onClick={() =>
-                      run(async () =>
-                        setOutput(
-                          JSON.stringify(
-                            {
-                              data: demo
-                                ? sample[paths.indexOf(path)]
-                                : await request(path),
-                            },
-                            null,
-                            2,
-                          ),
-                        ),
-                      )
-                    }
-                  >
-                    <Play />
-                    Send
-                  </button>
-                </div>
-                <pre aria-live="polite">
-                  {output || "Send a request to see the response."}
-                </pre>
-              </article>
-            ) : tab === 2 ? (
-              <article>
-                {access || (
-                  <>
-                    <form
-                      className="row"
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        const form = e.currentTarget;
-                        const name = String(
-                          new FormData(form).get("name"),
-                        ).trim();
-                        if (name)
-                          void run(async () => {
-                            const key = demo
-                              ? {
-                                  id: crypto.randomUUID(),
-                                  key: "demo_" + crypto.randomUUID(),
-                                }
-                              : await request("/v1/auth/keys", "POST", {
-                                  name,
-                                  scopes: String(
-                                    new FormData(form).get("permissions"),
-                                  ).split(","),
-                                });
-                            setFresh(key.key);
-                            setKeys([
-                              {
-                                name,
-                                id: key.id,
-                                key_prefix: key.key.slice(0, 14),
-                              },
-                              ...keys,
-                            ]);
-                            form.reset();
-                          });
-                      }}
-                    >
-                      <input
-                        aria-label="Key name"
-                        name="name"
-                        placeholder="Key name"
-                        required
-                        maxLength={100}
-                      />
-                      <select aria-label="Key permissions" name="permissions">
-                        <option value="profile:write">Profile edits</option>
-                        <option value="hub:read">Read Hub</option>
-                        <option value="hub:read,hub:write">
-                          Read and edit Hub
-                        </option>
-                      </select>
-                      <button className="primary" disabled={busy}>
-                        Create key
-                      </button>
-                      {!demo && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            run(async () =>
-                              setKeys(await request("/v1/auth/keys")),
-                            )
-                          }
-                        >
-                          Load keys
-                        </button>
-                      )}
-                    </form>
-                    <p>Choose the minimum permissions you need.</p>
-                    {fresh && (
-                      <pre>
-                        Copy once before leaving this view
-                        {String.fromCharCode(10)}
-                        {fresh}
-                      </pre>
-                    )}
-                    {!keys.length && <p>No keys loaded.</p>}
-                    {keys.map((k) => (
-                      <div className="list" key={k.id}>
-                        {k.name} · {k.key_prefix}…
-                        {k.revoked_at ? (
-                          "Revoked"
-                        ) : (
-                          <button
-                            aria-label={"Revoke " + k.name}
-                            onClick={() => {
-                              if (confirm("Revoke this key?"))
-                                void run(async () => {
-                                  if (!demo)
-                                    await request(
-                                      "/v1/auth/keys/" + k.id,
-                                      "DELETE",
-                                    );
-                                  setKeys(keys.filter((x) => x.id !== k.id));
-                                  setFresh("");
-                                });
-                            }}
-                          >
-                            <Trash2 />
-                          </button>
-                        )}
-                      </div>
-                    ))}
-                  </>
-                )}
-              </article>
-            ) : (
-              <article>
-                {items.length === 0
-                  ? "No public items loaded."
-                  : items.map((item) => (
-                      <div className="list" key={item.id}>
-                        <Layers />
-                        {item.title}
-                        <span>
-                          {item.domain} · {item.status}
-                        </span>
-                      </div>
-                    ))}
-              </article>
-            )}
-          </>
-        )}
-        {(demo || (tab === 4 && !access && !panelOpen)) && (
-          <div hidden={tab !== 4}>
-            <Hub secret={secret} />
+    <div className="page-stack">
+      {/* Flagship One UI Operating Hero */}
+      <section className="hero-stage">
+        <div className="hero-copy">
+          <div className="hero-meta">
+            <StatusPill tone={healthTone} label={healthLabel} />
+            <span className="hero-pill-text">
+              {connectionState === "connected"
+                ? `Live Backend · ${health.latencyMs ?? "—"} ms`
+                : "Live-First Personal Platform"}
+            </span>
           </div>
-        )}
-      </main>
-      <dialog
-        onClose={() => setPanelOpen(false)}
-        ref={dialog}
-        aria-label={panel}
-      >
-        <h2>
-          {panel}
-          <button aria-label="Close" onClick={() => dialog.current?.close()}>
-            <X />
-          </button>
-        </h2>
-        {panel === "Settings" ? (
-          <>
-            <label>
-              Theme
-              <select value={mode} onChange={(e) => setMode(e.target.value)}>
-                <option>dark</option>
-                <option>light</option>
-                <option>contrast</option>
-              </select>
-            </label>
-            <label>
-              Glass
-              <select value={glass} onChange={(e) => setGlass(e.target.value)}>
-                <option>regular</option>
-                <option>clear</option>
-                <option>tinted</option>
-              </select>
-            </label>
-            <label>
-              Interactive 3D
-              <input
-                type="checkbox"
-                checked={art}
-                onChange={(e) => setArt(e.target.checked)}
-              />
-            </label>
-            {!demo && (
-              <label>
-                API key
-                <input
-                  type="password"
-                  autoComplete="off"
-                  value={secret}
-                  onChange={(e) => {
-                    setSecret(e.target.value);
-                    setKeys([]);
-                    setFresh("");
-                  }}
-                />
-              </label>
-            )}
-            <p>
-              {demo
-                ? "Demo changes reset on reload."
-                : "Credentials stay in this tab’s memory."}
-            </p>
-          </>
-        ) : panel === "Live status" ? (
-          access ||
-          states.map((s) => (
+          <h1>NEXUS Operating Center</h1>
+          <p>
+            Real-time control over your personal API, scoped keys, catalog, private Hub,
+            and AI workflows — powered strictly by your live backend.
+          </p>
+          <div className="row">
+            <Link className="btn primary-stage" href="/playground">
+              <Terminal aria-hidden /> Open Playground
+            </Link>
             <button
-              key={s}
-              className="list"
-              onClick={() => {
-                dialog.current?.close();
-                void run(async () => {
-                  if (!demo) await request(paths[3], "PUT", { state: s });
-                  setState(s);
-                });
-              }}
+              type="button"
+              className="btn secondary-stage"
+              onClick={() => setQuickControlOpen(true)}
             >
-              {s}
+              <SlidersHorizontal aria-hidden /> Quick Controls
             </button>
-          ))
-        ) : (
-          navigation.map((n, i) => (
-            <button className="list" key={n} onClick={() => select(i)}>
-              {n}
+            <Link className="btn secondary-stage" href="/api-keys">
+              <KeyRound aria-hidden /> Manage Keys
+            </Link>
+          </div>
+        </div>
+        <div className="hero-visual">
+          <Art enabled={enable3D} reducedMotion={reducedMotion} />
+        </div>
+      </section>
+
+      {/* Live Telemetry Focus Blocks */}
+      <div className="kpi-grid">
+        <article className="focus-block">
+          <div className="card-head">
+            <h2>
+              <Activity aria-hidden /> API Health
+            </h2>
+            <button
+              type="button"
+              className="icon-btn sm"
+              aria-label="Refresh health"
+              disabled={busy}
+              onClick={() => void refreshAll()}
+            >
+              <RefreshCw aria-hidden />
             </button>
-          ))
-        )}
-      </dialog>
+          </div>
+          <strong className="metric-val">{healthLabel}</strong>
+          <p className="muted-copy">
+            {health.latencyMs !== null
+              ? `Measured latency · ${health.latencyMs} ms`
+              : "No live measurement yet"}
+          </p>
+          <Link className="card-link" href="/system/health">
+            Inspect /health &amp; /ready <ChevronRight aria-hidden />
+          </Link>
+        </article>
+
+        <article className="focus-block">
+          <div className="card-head">
+            <h2>
+              <Radio aria-hidden /> Live Presence
+            </h2>
+            <Link
+              className="icon-btn sm"
+              href="/settings/profile"
+              aria-label="Edit presence"
+            >
+              <ArrowUpRight aria-hidden />
+            </Link>
+          </div>
+          <strong className="metric-val">
+            {connectionState === "connected"
+              ? presence ?? "offline"
+              : "Unavailable"}
+          </strong>
+          <p className="muted-copy">
+            {connectionState === "connected"
+              ? "Live state from /v1/profile/status"
+              : "Connect backend to read presence"}
+          </p>
+          <button
+            type="button"
+            className="card-link-btn"
+            onClick={() => setQuickControlOpen(true)}
+          >
+            Change in Quick Controls <ChevronRight aria-hidden />
+          </button>
+        </article>
+
+        <article className="focus-block">
+          <div className="card-head">
+            <h2>
+              <Layers aria-hidden /> Catalog
+            </h2>
+            <Link
+              className="icon-btn sm"
+              href="/catalog"
+              aria-label="Open catalog"
+            >
+              <ArrowUpRight aria-hidden />
+            </Link>
+          </div>
+          <strong className="metric-val">
+            {catalogCount !== null
+              ? `${catalogCount} ${catalogCount === 1 ? "item" : "items"}`
+              : "—"}
+          </strong>
+          <p className="muted-copy">
+            {catalogCount !== null
+              ? "Authorized count from /v1/catalog/stats"
+              : "Connect backend to load catalog count"}
+          </p>
+          <Link className="card-link" href="/catalog">
+            Browse Catalog <ChevronRight aria-hidden />
+          </Link>
+        </article>
+
+        <article className="focus-block">
+          <div className="card-head">
+            <h2>
+              <Cpu aria-hidden /> AI Runtime
+            </h2>
+            <Link
+              className="icon-btn sm"
+              href="/ai/models"
+              aria-label="Inspect AI providers"
+            >
+              <ArrowUpRight aria-hidden />
+            </Link>
+          </div>
+          <strong className="metric-val">
+            {metrics
+              ? metrics.ai_configured
+                ? metrics.ai_provider
+                : metrics.ai_provider === "mock"
+                  ? "Test Provider"
+                  : "Not configured"
+              : apiKey
+                ? "Syncing..."
+                : "Locked"}
+          </strong>
+          <p className="muted-copy">
+            {metrics
+              ? `${metrics.counts.ai_runs} audited runs · ${metrics.counts.prompt_templates} prompts`
+              : "Unlock with scoped API key for live AI telemetry"}
+          </p>
+          <Link className="card-link" href="/ai">
+            Open AI Studio <ChevronRight aria-hidden />
+          </Link>
+        </article>
+      </div>
+
+      {/* Personal Hub & Ecosystem Cards */}
+      <div className="two-col-grid">
+        <article className="focus-block">
+          <small className="eyebrow">Private Workspace</small>
+          <h2 className="section-title">Personal Hub</h2>
+          <p className="muted-copy">
+            Bookmarks with opt-in metadata reads, versioned Markdown notes, 90-day habit
+            heatmaps, and multi-currency expenses.
+          </p>
+          {metrics ? (
+            <div className="mini-stats">
+              <span><strong>{metrics.counts.bookmarks}</strong> Bookmarks</span>
+              <span><strong>{metrics.counts.notes}</strong> Notes</span>
+              <span><strong>{metrics.counts.habits}</strong> Habits</span>
+              <span><strong>{metrics.counts.expenses}</strong> Expenses</span>
+            </div>
+          ) : (
+            <p className="muted-copy">
+              Authenticate with a scoped API key to view live Hub counts.
+            </p>
+          )}
+          <div className="row">
+            <Link className="btn primary" href="/hub">
+              <Bookmark aria-hidden /> Open Hub
+            </Link>
+            <Link className="btn" href="/hub/notes">
+              Notes
+            </Link>
+            <Link className="btn" href="/hub/habits">
+              Habits
+            </Link>
+            <Link className="btn" href="/hub/expenses">
+              Expenses
+            </Link>
+          </div>
+        </article>
+
+        <article className="focus-block">
+          <small className="eyebrow">Intelligence &amp; Operations</small>
+          <h2 className="section-title">AI Studio &amp; System</h2>
+          <p className="muted-copy">
+            SSE token streaming with cancellation, immutable prompt versions, redacted usage
+            accounting, and live system audit logs.
+          </p>
+          {metrics ? (
+            <div className="mini-stats">
+              <span><strong>{metrics.storage_mode}</strong> Storage</span>
+              <span><strong>{metrics.cache_mode}</strong> Cache</span>
+              <span><strong>{metrics.counts.audit_logs}</strong> Audit Events</span>
+            </div>
+          ) : (
+            <p className="muted-copy">
+              System telemetry requires <code>system:read</code> scope.
+            </p>
+          )}
+          <div className="row">
+            <Link className="btn primary" href="/ai/playground">
+              <Sparkles aria-hidden /> AI Playground
+            </Link>
+            <Link className="btn" href="/system/metrics">
+              <ShieldCheck aria-hidden /> System Metrics
+            </Link>
+          </div>
+        </article>
+      </div>
+
+      {/* Quick Live API Requests */}
+      <section className="focus-block">
+        <div className="card-head">
+          <div>
+            <small className="eyebrow">Direct Links</small>
+            <h2 className="section-title">Quick API Requests</h2>
+          </div>
+          <Link className="btn" href="/playground">
+            Full Playground <ChevronRight aria-hidden />
+          </Link>
+        </div>
+        <div className="grouped-list">
+          {[
+            { method: "GET", path: "/health", desc: "Process liveness probe" },
+            { method: "GET", path: "/ready", desc: "Database & cache readiness" },
+            { method: "GET", path: "/v1/profile", desc: "Public personal profile" },
+            { method: "GET", path: "/v1/catalog/stats", desc: "Authorized catalog counts" },
+            { method: "GET", path: "/v1/system/metrics", desc: "Live database & runtime metrics" },
+          ].map((item) => (
+            <Link
+              key={item.path}
+              href={`/playground?path=${encodeURIComponent(item.path)}`}
+              className="grouped-row"
+            >
+              <span className="http-badge">{item.method}</span>
+              <code>{item.path}</code>
+              <span className="row-desc">{item.desc}</span>
+              <ChevronRight aria-hidden />
+            </Link>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }

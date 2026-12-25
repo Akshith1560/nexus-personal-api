@@ -33,6 +33,17 @@ from .modules.hub.transfer import router as transfer_router
 from .storage.factory import storage
 
 
+def _client_ip(req: Request, trusted_proxy_hops: int) -> str:
+    peer = req.client.host if req.client else "unknown"
+    if trusted_proxy_hops <= 0:
+        return peer
+    forwarded = req.headers.get("x-forwarded-for", "")
+    hops = [part.strip() for part in forwarded.split(",") if part.strip()]
+    if not hops:
+        return peer
+    return hops[max(0, len(hops) - trusted_proxy_hops)]
+
+
 def problem(req: Request, status: int, title: str, detail: str) -> JSONResponse:
     return JSONResponse(
         {
@@ -131,16 +142,25 @@ def create_app(settings: Settings) -> FastAPI:
     async def protect(
         req: Request, next_handler: Callable[[Request], Awaitable[Response]]
     ) -> Response:
+        started = time.perf_counter()
         supplied = req.headers.get("x-request-id", "")
         req.state.id = (
             supplied
             if re.fullmatch(r"[\w.-]{1,80}", supplied, re.ASCII)
             else "req_" + uuid4().hex
         )
-        peer = req.client.host if req.client else "unknown"
+        peer = _client_ip(req, settings.trusted_proxy_hops)
         auth = req.url.path.startswith("/v1/auth")
         try:
             check_limit(req, "ip:" + peer, settings.rate_limit_rpm)
+            raw_length = req.headers.get("content-length")
+            if raw_length is not None:
+                try:
+                    content_length = int(raw_length)
+                except ValueError:
+                    raise HTTPException(400, "Invalid Content-Length header.") from None
+                if content_length > settings.max_request_bytes:
+                    raise HTTPException(413, "Request payload too large.")
             res = await next_handler(req)
         except HTTPException as exc:
             res = await http_error(req, exc)
@@ -161,14 +181,17 @@ def create_app(settings: Settings) -> FastAPI:
                 "X-Content-Type-Options": "nosniff",
                 "X-Frame-Options": "DENY",
                 "Referrer-Policy": "no-referrer",
+                "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
             }
         )
+        duration_ms = round((time.perf_counter() - started) * 1000, 2)
         logging.getLogger("uvicorn.error").info(
             json.dumps(
                 {
                     "request_id": req.state.id,
                     "method": req.method,
                     "status": res.status_code,
+                    "duration_ms": duration_ms,
                 }
             )
         )
