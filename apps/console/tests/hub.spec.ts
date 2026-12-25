@@ -539,18 +539,18 @@ test("AuthGate blocks unauthenticated Hub access and data persists after reload 
   await connectBackendOnly(page);
   await navigateToHub(page, 1280);
 
-  await page.getByRole("link", { name: /Open Bookmarks/i }).click();
-  await expect(page).toHaveURL(/\/hub\/bookmarks$/);
-
-  // Without a tab-memory key, AuthGate must block private Hub reads/writes.
+  // Without a tab-memory key, AuthGate must block /hub immediately.
   await expect(
     page.getByRole("main").getByRole("heading", { level: 2, name: /Authorization required/i }),
   ).toBeVisible();
   await expect(page.getByText(/never written to/i)).toBeVisible();
 
-  // Unlock inline via AuthGate and verify key is never persisted in localStorage.
+  // Unlock inline via AuthGate on /hub, then open Bookmarks via App Router link.
   await page.getByLabel("Scoped API key").fill(LIVE_API_KEY);
   await page.getByRole("button", { name: "Unlock workspace" }).click();
+
+  await page.getByRole("link", { name: /Open Bookmarks/i }).click();
+  await expect(page).toHaveURL(/\/hub\/bookmarks$/);
 
   const persistedTitle = `Persisted bookmark ${Date.now()}`;
   await page.getByLabel("Title", { exact: true }).fill(persistedTitle);
@@ -561,11 +561,11 @@ test("AuthGate blocks unauthenticated Hub access and data persists after reload 
   const storedValues = await page.evaluate(() => JSON.stringify(localStorage));
   expect(storedValues).not.toContain(LIVE_API_KEY);
 
-  // Reloading drops the in-memory key (AuthGate returns), and re-unlocking loads the persisted row.
+  // Reloading drops the in-memory key (AuthGate returns after apiBase hydrates), and re-unlocking loads the persisted row.
   await page.reload();
   await expect(
     page.getByRole("main").getByRole("heading", { level: 2, name: /Authorization required/i }),
-  ).toBeVisible();
+  ).toBeVisible({ timeout: 10000 });
   await page.getByLabel("Scoped API key").fill(LIVE_API_KEY);
   await page.getByRole("button", { name: "Unlock workspace" }).click();
   await expect(page.locator(".grouped-row", { hasText: persistedTitle })).toBeVisible();

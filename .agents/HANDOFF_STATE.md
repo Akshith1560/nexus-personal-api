@@ -1,16 +1,12 @@
 # NEXUS Handoff State
 
 - **Active Branch**: `rc/phase8-live-one-ui-stabilization`
-- **Prior Verified Checkpoint**: `adfe37cc3aff22e675106cc48ef1ec8c74005f8b`
-- **Authoritative Prior CI Runs**:
-  - `Nexus checks` `51818078728`: unit `89/89 PASS` (`92%`), Postgres migrations `PASS`, Redis primitives `PASS`, Gateway `PASS`, Console build `42/42 PASS`, Live FastAPI `PASS`; `verify-services.sh` `41 PASS / 14 FAIL` (HTTP 429 shared Redis bucket); Playwright `5 PASS / 6 FAIL` (`hub.spec.ts` heading strict-mode + `800px` sidebar link).
-  - `Lighthouse` `51818078817`: **PASS**.
-- **Stable Main**: `59270fa` (untouched)
-- **Phase 8.1 Verified Local Gates (2026-12-25)**:
-  - `python3 infra/scripts/verify.py`: **PASS** (`92 passed`, `94%` coverage, `0` ruff/mypy issues)
-  - `pnpm --filter @nexus/gateway typecheck && test`: **PASS** (`9/9 passed`)
-  - `pnpm --filter @nexus/console typecheck && build`: **PASS** (`42/42` routes compiled)
-- **Awaiting GitHub Actions CI Verification**:
-  - Docker Postgres + Redis (`infra/scripts/verify-services.sh` with `CACHE_NAMESPACE` test isolation)
-  - Playwright Chromium live-backend E2E (`infra/scripts/run-live-e2e.sh` with fixed `hub.spec.ts` & expanded `workspace.spec.ts`)
-  - Lighthouse CI + `lighthouse-reports` artifact upload
+- **Verified CI Checkpoint**: `00a6a31868d8e9eb576bd5d9c1fba855deb86051`
+- **Authoritative CI Runs (`00a6a31`)**:
+  - `Lighthouse` `51825349804`: **PASS** + `lighthouse-reports` artifact (`1,821,683 bytes`)
+  - `Nexus checks` `51825349890`:
+    - `core` (`160221539227`): **PASS** (`verify.py` + `verify-services.sh` Docker Postgres/Redis 100% PASS)
+    - `gateway` (`160221539285`): **PASS** (`typecheck` + `9/9`)
+    - `console` (`160221538873`): `typecheck` + `build` PASS; `run-live-e2e.sh` failed on new `AuthGate` test clicking `Open Bookmarks` before unlocking `/hub`'s `<AuthGate>` -> fixed in `hub.spec.ts` + Playwright failure artifact upload added to `.github/workflows/ci.yml`.
+- **Stable Main**: `59270fa` (untouched until `console` CI job turns green)
+- **Next Step**: Push this fix to `rc/phase8-live-one-ui-stabilization`, verify 100% green `Nexus checks` + `Lighthouse`, merge PR into `main`, then start Phase 9.

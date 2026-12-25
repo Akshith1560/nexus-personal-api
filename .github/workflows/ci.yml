@@ -48,3 +48,13 @@ jobs:
       - run: pnpm --filter @nexus/console build
       - run: pnpm --filter @nexus/console exec playwright install --with-deps chromium
       - run: bash infra/scripts/run-live-e2e.sh
+      - name: Upload Playwright failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: playwright-failure-artifacts
+          path: |
+            apps/console/test-results
+            apps/console/playwright-report
+          if-no-files-found: ignore
+          retention-days: 7

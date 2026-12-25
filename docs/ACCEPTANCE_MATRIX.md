@@ -1,20 +1,22 @@
 # NEXUS — Phase 8.1 Acceptance Matrix
 
 **Release Candidate Branch**: `rc/phase8-live-one-ui-stabilization`  
-**Verified Checkpoint**: `adfe37cc3aff22e675106cc48ef1ec8c74005f8b`  
-**Stable Main**: `59270fa` (untouched until all mandatory CI gates pass)  
-**Authoritative CI Baseline (`adfe37c`)**:
-- `Nexus checks` (`51818078728`): Backend unit tests `89/89 PASS` (`92%` CI coverage), PostgreSQL migrations `PASS`, Redis primitives `PASS`, Hono gateway `PASS`, Console TypeScript `PASS`, Next.js build `42/42 PASS`, Live FastAPI startup `PASS`; Service integration tests `41 PASS / 14 FAIL` (HTTP 429 shared Redis rate-limit bucket); Browser tests `5 PASS / 6 FAIL` (`hub.spec.ts` heading strict-mode collision + `800px` sidebar link text).
-- `Lighthouse` (`51818078817`): **PASS** (`Performance >= 95`, `CLS <= 0.05`, `Accessibility >= 98`, `Best practices >= 95`, `SEO >= 95`).
+**Verified Checkpoint**: `00a6a31868d8e9eb576bd5d9c1fba855deb86051`  
+**Stable Main**: `59270fa` (untouched until 100% of CI gates pass)  
+**Authoritative CI Runs (`00a6a31`)**:
+- `Lighthouse` (`51825349804`): **PASS** + `lighthouse-reports` artifact uploaded (`1,821,683 bytes`).
+- `Nexus checks` (`51825349890`):
+  - `core` (`160221539227`): **PASS** (`python infra/scripts/verify.py` + `bash infra/scripts/verify-services.sh` Docker Postgres & Redis — 100% PASS, zero HTTP 429 collisions).
+  - `gateway` (`160221539285`): **PASS** (`typecheck` + `vitest run` `9/9`).
+  - `console` (`160221538873`): `typecheck` PASS, `next build` (`42/42`) PASS, `run-live-e2e.sh` failed on new `AuthGate` test clicking `Open Bookmarks` prior to unlocking `/hub`'s `<AuthGate>` — fixed in `hub.spec.ts` + Playwright failure artifact upload added in `.github/workflows/ci.yml`.
 
 | Gate / Criterion | Status | Evidence / Verification |
 |---|---|---|
-| Backend core lint, format, strict mypy, tests (`verify.py`) | **PASS** | `92 passed in 11.16s`, `94%` coverage, `0` ruff errors, `61` files formatted, `0` mypy strict errors across `41` files. |
-| Distributed rate-limiting namespace isolation (`CACHE_NAMESPACE`) | **PASS (Local) / UNVERIFIED (CI Docker Redis)** | Added `CACHE_NAMESPACE` (`config.py`, `RedisCache`, `MemoryCache`, `factory.py`) + per-test `autouse` isolation in `conftest.py` without changing production `rate_limit_rpm=120` or atomic Lua script. Added expiry, cross-instance isolation, and restart persistence tests (`test_redis_primitives.py`). Awaiting CI `verify-services.sh` run (`55/55` target). |
-| Webhook outbox atomic claiming, bounded retries, HMAC, SSRF | **PASS** | Fixed concurrent duplicate-delivery race in `outbox.py` via optimistic-lock lease claim (zero schema change, SQLite/PostgreSQL parity). Verified in `test_webhooks.py` (`test_webhook_bounded_retry_exhaustion_and_restart_recovery`, SSRF blocking, HMAC verification). |
-| Typed Hono Edge Gateway (`@nexus/gateway`) | **PASS** | `pnpm --filter @nexus/gateway typecheck` (`0` errors) and `vitest run` (`9/9 passed`): OpenAPI parity, 404/405 fail-closed, header stripping, `X-Request-ID` sanitization, body forwarding, 401/403 passthrough, SSE streaming, 502/504, CORS preflight, config validation. |
-| Console TypeScript & Next.js 16 production build | **PASS** | `tsc --noEmit` (`0` errors), `next build --webpack` (`42/42` routes compiled & prerendered). |
-| Playwright Personal Hub & Responsive E2E (`hub.spec.ts`, `workspace.spec.ts`) | **PASS (Code/TS) / UNVERIFIED (CI Chromium)** | Fixed `hub.spec.ts` heading locator (`main` `h1`) and `800px` sidebar link (`"Hub"`), added `AuthGate` + reload persistence E2E test, and expanded `workspace.spec.ts` across `320/760/761/800/1080/1081/1280px` + 12 One UI Axe theme×accent checks. Awaiting CI Chromium run (`run-live-e2e.sh`). |
-| Lighthouse CI & report artifact retention | **PASS (CI `51818078817`) / UPDATED** | Preserved all Lighthouse thresholds intact; added SHA-pinned `actions/upload-artifact@043fb46...` (`v7.0.1`, `include-hidden-files: true`) in `.github/workflows/lighthouse.yml` to retain `.lighthouseci` reports for 14 days. |
-| Docker Postgres + Redis `verify-services.sh` live execution | **BLOCKED (Sandbox)** | No Docker daemon in sandbox VM; live execution runs in GitHub Actions `core` job. |
-| Production cloud deployment (Vercel / Render / Neon) | **BLOCKED (Credentials)** | No external deployment tokens in sandbox; requires user push & platform secrets. |
+| Backend core lint, format, strict mypy, tests (`verify.py`) | **PASS (CI `51825349890`)** | `92/92 passed`, `94%` local coverage, `0` ruff/mypy errors |
+| Docker Postgres + Redis service integration (`verify-services.sh`) | **PASS (CI `51825349890`)** | `core` job `160221539227` Step 7 **PASS** with `CACHE_NAMESPACE` isolation; production `120 rpm` atomic Lua limits preserved |
+| Webhook outbox atomic claiming, bounded retries, HMAC, SSRF | **PASS (CI `51825349890`)** | Optimistic-lock lease claiming in `outbox.py` verified in `core` job |
+| Typed Hono Edge Gateway (`@nexus/gateway`) | **PASS (CI `51825349890`)** | `gateway` job `160221539285` **PASS** (`typecheck` + `9/9` tests) |
+| Console TypeScript & Next.js 16 production build | **PASS (CI `51825349890` + Local)** | `tsc --noEmit` (`0` errors), `next build --webpack` (`42/42` routes) |
+| Lighthouse CI & report artifact retention | **PASS (CI `51825349804`)** | `audit` job `160221538471` **PASS** + `lighthouse-reports` (`1,821,683 bytes`) uploaded |
+| Playwright live-backend E2E (`run-live-e2e.sh`) | **FIXED / AWAITING CI RE-RUN** | Fixed `AuthGate` test order on `/hub` in `hub.spec.ts`; added failure artifact upload in `ci.yml` |
+| Production cloud deployment (Vercel / Render / Neon) | **BLOCKED (Credentials)** | Deferred to Phase 9 after `rc/phase8-live-one-ui-stabilization` merges cleanly into `main` |
