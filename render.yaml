@@ -1,0 +1,39 @@
+services:
+  - type: web
+    name: nexus-personal-api-core
+    runtime: docker
+    plan: free
+    dockerfilePath: ./apps/core/Dockerfile
+    dockerContext: .
+    healthCheckPath: /ready
+    autoDeploy: true
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: STORAGE_MODE
+        value: postgres
+      - key: CACHE_MODE
+        value: memory
+      - key: AI_PROVIDER
+        value: mock
+      - key: RATE_LIMIT_RPM
+        value: "120"
+      - key: TRUSTED_PROXY_HOPS
+        value: "1"
+      - key: MAX_REQUEST_BYTES
+        value: "1048576"
+      - key: DB_POOL_SIZE
+        value: "5"
+      - key: DB_MAX_OVERFLOW
+        value: "10"
+      - key: DB_POOL_RECYCLE
+        value: "300"
+      # Set these secrets in the Render dashboard (never commit real values):
+      - key: DATABASE_URL
+        sync: false
+      - key: MASTER_API_KEY
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false

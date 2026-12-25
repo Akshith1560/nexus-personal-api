@@ -48,11 +48,22 @@ async def _resolve_input(
     req: Request, body: CompletionRequest
 ) -> tuple[str, str, str, str | None]:
     """Return (resolved_prompt, system_prompt, model, template_slug)."""
-    if req.app.state.settings.ai_provider != "mock":
-        raise HTTPException(503, "Configured AI provider is disabled.")
+    provider = req.app.state.settings.ai_provider
+    if provider == "disabled":
+        raise HTTPException(503, "AI provider not configured.")
+    if provider != "mock":
+        raise HTTPException(
+            503,
+            f"External AI provider '{provider}' requires configured credentials and live adapter activation.",
+        )
     if body.template_slug is None:
         assert body.prompt is not None
-        return body.prompt, "", body.model or "nexus-mock-1", None
+        return (
+            body.prompt,
+            "",
+            body.model or req.app.state.settings.ai_default_model,
+            None,
+        )
 
     async with store(req).transaction() as conn:
         tpl = (
@@ -124,6 +135,58 @@ async def _record_run(
         )
 
 
+@router.get("/providers")
+async def list_providers(req: Request, _actor: Executor) -> Result:
+    """Return honest AI provider configuration and model discovery metadata."""
+    settings = req.app.state.settings
+    active = settings.ai_provider
+    has_live_openai = active == "openai" and bool(settings.ai_api_key)
+    has_live_ollama = active == "ollama" and bool(settings.ai_base_url)
+    live_configured = has_live_openai or has_live_ollama
+    return response(
+        req,
+        {
+            "active_provider": active,
+            "live_configured": live_configured,
+            "is_mock": active == "mock",
+            "default_model": settings.ai_default_model,
+            "providers": [
+                {
+                    "id": "mock",
+                    "name": "Deterministic Test Provider",
+                    "kind": "test",
+                    "status": "active_mock" if active == "mock" else "standby",
+                    "capabilities": ["complete", "stream", "structured_json"],
+                    "models": ["nexus-mock-1"],
+                    "note": "Credential-free deterministic test provider. Never real LLM inference.",
+                },
+                {
+                    "id": "ollama",
+                    "name": "Local Ollama Inference",
+                    "kind": "local",
+                    "status": "configured" if has_live_ollama else "not_configured",
+                    "capabilities": ["complete", "stream"],
+                    "models": (
+                        [settings.ai_default_model] if has_live_ollama else []
+                    ),
+                    "note": "Set AI_PROVIDER=ollama and AI_BASE_URL=http://127.0.0.1:11434 for zero-cost local inference.",
+                },
+                {
+                    "id": "openai",
+                    "name": "OpenAI-Compatible API",
+                    "kind": "external",
+                    "status": "configured" if has_live_openai else "not_configured",
+                    "capabilities": ["complete", "stream", "structured_json"],
+                    "models": (
+                        [settings.ai_default_model] if has_live_openai else []
+                    ),
+                    "note": "Requires explicit AI_PROVIDER=openai and server-side AI_API_KEY within budget.",
+                },
+            ],
+        },
+    )
+
+
 @idempotent(router, "POST", "/complete")
 async def complete(req: Request, body: CompletionRequest, writer: Executor) -> Result:
     req.app.state.check_limit(req, f"ai:{writer}", AI_RATE_LIMIT_RPM)
@@ -152,6 +215,7 @@ async def complete(req: Request, body: CompletionRequest, writer: Executor) -> R
         {
             "run_id": run_id,
             "provider": result.provider,
+            "is_mock": result.provider == "mock",
             "model": result.model,
             "template_slug": slug,
             "output": result.output,
@@ -209,6 +273,7 @@ async def stream(
             done_payload = {
                 "run_id": run_id,
                 "provider": "mock",
+                "is_mock": True,
                 "model": model,
                 "usage": {
                     "input_tokens": input_tokens,

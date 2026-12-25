@@ -1,5 +1,7 @@
-# Nexus handoff
+# NEXUS Handoff State (Updated 2026-12-25)
 
-Read [ANTIGRAVITY_HANDOFF.md](../ANTIGRAVITY_HANDOFF.md). The handoff-v0.2.0 checkpoint includes Hub implementation 5a11647. GitHub main is the working branch. Local checks passed 68 core tests at 92% coverage, 48 overlapping service cases and nine demo browser tests. A separate scoped live check confirmed transfer and monthly totals. Verify GitHub Actions against HEAD.
-
-Next is product phase 7. Start with mock AI, prompt versioning and streaming under scopes. Keep free-tier, privacy and deployment constraints in effect. Deployment and distributed enforcement remain unverified.
+- **Active Branch**: `feat/live-one-ui-complete` (branched from `origin/docs/add-security-policy` `180221b`, containing `origin/main` `59270fa`, `origin/feat/samsung-ui-production-ready` `b21282a`, and `SECURITY.md`).
+- **Design System Invariant**: Samsung One UI-inspired original NEXUS identity (`DESIGN.md`).
+- **Live-First Status**: `NEXT_PUBLIC_DEMO_MODE` defaults to `"false"`. All 42 Next.js App Router routes built and verified with zero TypeScript errors.
+- **Backend Verification**: 77/77 pytest passed; `packages/contracts/openapi.json` synchronized.
+- **Next Immediate Step**: Apply the cumulative ZIP/patch locally on Windows PowerShell 5.1, push `feat/live-one-ui-complete` to GitHub, verify CI + Playwright screenshots, and configure `NEXT_PUBLIC_API_URL` on Vercel for live production connectivity.

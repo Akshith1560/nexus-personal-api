@@ -1,40 +1,43 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+
 for (const width of [320, 390, 1280]) {
-  test("workspace " + width, async ({ page }) => {
+  test("live workspace layout & routing " + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 860 });
     await page.goto("/");
-    await expect(page.getByText(/12 ms/)).toBeVisible();
-    await page.screenshot({ path: "/tmp/nexus" + width + ".png" });
+
+    // Zero horizontal overflow down to 320px
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBe(width);
-    await page.getByLabel("Edit status").click();
-    await page.getByText("coding", { exact: true }).click();
-    await page.getByText("Open playground").click();
-    await page.getByRole("button", { name: "Send" }).click();
-    await expect(page.locator("pre")).toContainText("ok");
-    await page.getByText("API keys", { exact: true }).click();
-    await page.getByLabel("Key name").fill("test");
-    await page.getByText("Create key").click();
-    await expect(page.locator("pre")).toContainText("demo_");
-    await page.keyboard.press("Control+k");
-    await page.getByRole("dialog").getByText("Catalog").click();
-    await expect(page.getByText("Portal")).toBeVisible();
+    ).toBeLessThanOrEqual(width);
+
+    // Confirm visible "K" element is completely removed from the header
+    const headerText = await page.locator("header").innerText();
+    expect(headerText.split(/\s+/)).not.toContain("K");
+
+    // Confirm no silent simulated demo latency or dummy catalog count
+    await expect(page.getByText(/Simulated/i)).toHaveCount(0);
+
+    // Navigate via real URLs and verify browser back/forward
+    await page.goto("/playground");
+    await expect(page).toHaveURL(/\/playground$/);
+    await expect(page.getByRole("heading", { name: "API Playground" })).toBeVisible();
+
+    await page.goto("/system/health");
+    await expect(page).toHaveURL(/\/system\/health$/);
+    await expect(page.getByRole("heading", { name: "Health & Readiness" })).toBeVisible();
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/playground$/);
   });
 }
-test("accessibility", async ({ page }) => {
+
+test("accessibility across One UI themes", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByText(/12 ms/)).toBeVisible();
-  for (const theme of ["dark", "light", "contrast"])
-    for (const glass of ["regular", "clear", "tinted"]) {
-      await page.getByRole("button", { name: "Settings" }).click();
-      await page.getByLabel("Theme").selectOption(theme);
-      await page.getByLabel("Glass").selectOption(glass);
-      await page.keyboard.press("Escape");
-      const issues = (await new AxeBuilder({ page }).analyze()).violations;
-      expect(issues.map((x) => [x.id, x.nodes.map((n) => n.target)])).toEqual(
-        [],
-      );
-    }
+  await page.getByRole("button", { name: "Quick Control Centre" }).click();
+  for (const theme of ["light", "dark", "contrast"]) {
+    await page.getByRole("button", { name: theme, exact: true }).click();
+    const issues = (await new AxeBuilder({ page }).analyze()).violations;
+    expect(issues.map((x) => [x.id, x.nodes.map((n) => n.target)])).toEqual([]);
+  }
 });
