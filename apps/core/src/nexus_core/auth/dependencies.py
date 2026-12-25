@@ -98,7 +98,7 @@ def require(scope: Scope) -> Callable[[Request], Awaitable[str]]:
             scopes = await active(conn, req, actor)
         req.state.actor = "master" if actor.startswith("master-") else actor
         if hasattr(req.state, "key_limit"):
-            req.app.state.check_limit(req, actor, req.state.key_limit)
+            await req.app.state.check_limit(req, actor, req.state.key_limit)
         if scope not in scopes and "admin:*" not in scopes:
             raise HTTPException(403, "Insufficient scope")
         return str(actor)

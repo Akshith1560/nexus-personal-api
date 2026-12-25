@@ -13,6 +13,7 @@ from ..auth.dependencies import require, store
 from ..auth.router import Result, response
 from ..middleware.idempotency import idempotent
 from ..storage.models import metadata, now
+from .webhooks.outbox import enqueue_event
 
 router = APIRouter(prefix="/v1/profile", tags=["Profile"])
 Writer = Annotated[str, Depends(require("profile:write"))]
@@ -41,7 +42,13 @@ class Status(BaseModel):
 
 
 async def save(
-    req: Request, name: str, key: str, defaults: Result, values: Result
+    req: Request,
+    name: str,
+    key: str,
+    defaults: Result,
+    values: Result,
+    *,
+    outbox_event: tuple[str, Result] | None = None,
 ) -> Result:
     table = metadata.tables[name]
     async with store(req).transaction() as conn:
@@ -52,7 +59,10 @@ async def save(
                 index_elements=["id"], set_=values | {"updated_at": now()}
             ).returning(table)
         )
-        return dict(result.mappings().one())
+        row = dict(result.mappings().one())
+        if outbox_event is not None:
+            await enqueue_event(conn, outbox_event[0], outbox_event[1])
+        return row
 
 
 async def read(req: Request) -> Result:
@@ -121,7 +131,17 @@ async def status(req: Request) -> Result:
 async def update(req: Request, body: Status, writer: Writer) -> Result:
     values = body.model_dump(exclude={"ttl_minutes"})
     values["expires_at"] = now() + timedelta(minutes=body.ttl_minutes)
-    await save(req, "live_status", "current", {}, values)
+    await save(
+        req,
+        "live_status",
+        "current",
+        {},
+        values,
+        outbox_event=(
+            "profile.status.updated",
+            {"state": values["state"], "message": values["message"]},
+        ),
+    )
     return response(req, values)
 
 

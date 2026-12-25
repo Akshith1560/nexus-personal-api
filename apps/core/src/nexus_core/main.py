@@ -1,17 +1,14 @@
 import asyncio
 import json
 import logging
-import math
 import re
 import time
-from collections import deque
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import Any
 from uuid import uuid4
 
-from cachetools import TTLCache
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -21,6 +18,7 @@ from starlette.exceptions import HTTPException
 
 from .auth.router import router
 from .cache.factory import cache
+from .cache.memory import MemoryCache
 from .config import Settings
 from .contract import NexusAPI
 from .middleware.idempotency import Replay
@@ -30,6 +28,7 @@ from .modules.hub.expenses import router as expenses_router
 from .modules.hub.habits import router as habits_router
 from .modules.hub.router import router as hub_router
 from .modules.hub.transfer import router as transfer_router
+from .modules.webhooks import router as webhooks_router
 from .storage.factory import storage
 
 
@@ -69,14 +68,15 @@ def create_app(settings: Settings) -> FastAPI:
             await backend.get("ready")
             app.state.store = store
             app.state.cache = backend
+            app.state.replay.bind(backend)
             yield
         finally:
             await backend.close()
             await store.close()
 
     app = NexusAPI(title="Nexus Personal API", version="1.0.0", lifespan=lifespan)
-    windows: TTLCache[str, deque[float]] = TTLCache(10000, 60)
     app.state.settings = settings
+    app.state.cache = MemoryCache()
     app.include_router(router)
     app.include_router(profile.router)
     app.include_router(catalog.router)
@@ -87,6 +87,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(prompts_router)
     app.include_router(ai_router)
     app.include_router(system.router)
+    app.include_router(webhooks_router)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
@@ -94,19 +95,13 @@ def create_app(settings: Settings) -> FastAPI:
         allow_headers=["Authorization", "X-API-Key", "Content-Type", "Idempotency-Key"],
     )
 
-    def check_limit(req: Request, identity: str, limit: int) -> None:
-        current = time.monotonic()
-        hits = windows.get(identity, deque())
-        while hits and hits[0] <= current - 60:
-            hits.popleft()
-        allowed = len(hits) < limit
-        if allowed:
-            hits.append(current)
-            windows[identity] = hits
-        delay = math.ceil(60 + hits[0] - current)
+    async def check_limit(req: Request, identity: str, limit: int) -> None:
+        allowed, remaining, delay = await req.app.state.cache.rate_limit_hit(
+            f"rl:{identity}", limit, 60
+        )
         req.state.limits = {
             "X-RateLimit-Limit": str(limit),
-            "X-RateLimit-Remaining": str(max(0, limit - len(hits))),
+            "X-RateLimit-Remaining": str(remaining),
             "X-RateLimit-Reset": str(int(time.time()) + delay),
         }
         if not allowed:
@@ -149,10 +144,11 @@ def create_app(settings: Settings) -> FastAPI:
             if re.fullmatch(r"[\w.-]{1,80}", supplied, re.ASCII)
             else "req_" + uuid4().hex
         )
+        req.state.limits = {}
         peer = _client_ip(req, settings.trusted_proxy_hops)
         auth = req.url.path.startswith("/v1/auth")
         try:
-            check_limit(req, "ip:" + peer, settings.rate_limit_rpm)
+            await check_limit(req, "ip:" + peer, settings.rate_limit_rpm)
             raw_length = req.headers.get("content-length")
             if raw_length is not None:
                 try:

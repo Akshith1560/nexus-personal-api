@@ -166,9 +166,7 @@ async def list_providers(req: Request, _actor: Executor) -> Result:
                     "kind": "local",
                     "status": "configured" if has_live_ollama else "not_configured",
                     "capabilities": ["complete", "stream"],
-                    "models": (
-                        [settings.ai_default_model] if has_live_ollama else []
-                    ),
+                    "models": ([settings.ai_default_model] if has_live_ollama else []),
                     "note": "Set AI_PROVIDER=ollama and AI_BASE_URL=http://127.0.0.1:11434 for zero-cost local inference.",
                 },
                 {
@@ -177,9 +175,7 @@ async def list_providers(req: Request, _actor: Executor) -> Result:
                     "kind": "external",
                     "status": "configured" if has_live_openai else "not_configured",
                     "capabilities": ["complete", "stream", "structured_json"],
-                    "models": (
-                        [settings.ai_default_model] if has_live_openai else []
-                    ),
+                    "models": ([settings.ai_default_model] if has_live_openai else []),
                     "note": "Requires explicit AI_PROVIDER=openai and server-side AI_API_KEY within budget.",
                 },
             ],
@@ -189,7 +185,7 @@ async def list_providers(req: Request, _actor: Executor) -> Result:
 
 @idempotent(router, "POST", "/complete")
 async def complete(req: Request, body: CompletionRequest, writer: Executor) -> Result:
-    req.app.state.check_limit(req, f"ai:{writer}", AI_RATE_LIMIT_RPM)
+    await req.app.state.check_limit(req, f"ai:{writer}", AI_RATE_LIMIT_RPM)
     prompt, system_prompt, model, slug = await _resolve_input(req, body)
     result = mock_complete(
         prompt,
@@ -240,7 +236,7 @@ async def complete(req: Request, body: CompletionRequest, writer: Executor) -> R
 async def stream(
     req: Request, body: CompletionRequest, actor: Executor
 ) -> StreamingResponse:
-    req.app.state.check_limit(req, f"ai:{actor}", AI_RATE_LIMIT_RPM)
+    await req.app.state.check_limit(req, f"ai:{actor}", AI_RATE_LIMIT_RPM)
     prompt, system_prompt, model, slug = await _resolve_input(req, body)
     run_id = str(uuid4())
     input_tokens = estimate_tokens(f"{system_prompt}\n{prompt}".strip())

@@ -22,6 +22,10 @@ class Settings(BaseSettings):
     db_pool_recycle: PositiveInt = 300
     database_url: str = ""
     redis_url: str = ""
+    webhook_encryption_key: SecretStr | None = Field(default=None, min_length=32)
+    webhook_allow_loopback_for_tests: bool = False
+    webhook_max_attempts: PositiveInt = 5
+    webhook_timeout_seconds: PositiveInt = 5
 
     @model_validator(mode="after")
     def validate_urls(self) -> Self:
@@ -40,6 +44,10 @@ class Settings(BaseSettings):
                 raise ValueError("STORAGE_MODE cannot be 'memory' in production")
             if "jwt_secret" not in self.model_fields_set:
                 raise ValueError("JWT_SECRET must be explicitly set in production")
+            if self.webhook_allow_loopback_for_tests:
+                raise ValueError(
+                    "WEBHOOK_ALLOW_LOOPBACK_FOR_TESTS cannot be enabled in production"
+                )
             if not self.cors_origins or any(
                 origin.strip() == "*" for origin in self.cors_origins
             ):

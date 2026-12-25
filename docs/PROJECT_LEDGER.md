@@ -17,3 +17,10 @@
   - `cd apps/core && uv run pytest -q` → **77 passed in 8.56s**
   - `pnpm --filter @nexus/console typecheck` → **PASS (0 errors)**
   - `pnpm --filter @nexus/console build` → **PASS (42/42 routes generated)**
+
+### 2026-12-25 — Priority 2/3: Webhook Outbox, Redis Primitives & Typed Hono Gateway
+- Added Alembic migration `9b2e4d1a7c3f` (`webhooks.secret_ciphertext`, `webhook_deliveries.last_error`).
+- Implemented `nexus_core.modules.webhooks` (`crypto.py`, `outbox.py`, `router.py`) wired into `catalog.py` and `profile.py` transactions.
+- Upgraded `Cache` (`MemoryCache` & `RedisCache`) with atomic Lua `rate_limit_hit` and `SET NX EX` `set_if_absent`; upgraded `Replay` idempotency to durable `Cache`-backed storage with Pydantic JSON serialization parity.
+- Updated `infra/scripts/verify-services.sh` with Redis atomic lock/rate-limit probes and `tests/test_redis_primitives.py` + `tests/test_webhooks.py`.
+- Completed `apps/gateway` typed Hono edge proxy + Vitest parity suite + `.github/workflows/ci.yml` `gateway` job.

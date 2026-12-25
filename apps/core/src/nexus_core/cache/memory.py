@@ -1,6 +1,8 @@
+import math
+from collections import deque
 from time import monotonic
 
-from cachetools import TLRUCache
+from cachetools import TLRUCache, TTLCache
 
 
 class MemoryCache:
@@ -8,6 +10,7 @@ class MemoryCache:
         self.data: TLRUCache[str, tuple[bytes, int]] = TLRUCache(
             4096, lambda key, item, now: now + item[1], timer=monotonic
         )
+        self.windows: TTLCache[str, deque[float]] = TTLCache(10000, 120)
 
     async def get(self, key: str) -> bytes | None:
         hit = self.data.get(key)
@@ -18,5 +21,36 @@ class MemoryCache:
             raise ValueError("Positive TTL required")
         self.data[key] = (value, ttl)
 
+    async def delete(self, key: str) -> None:
+        self.data.pop(key, None)
+
+    async def set_if_absent(self, key: str, value: bytes, ttl: int) -> bool:
+        if ttl <= 0:
+            raise ValueError("Positive TTL required")
+        if key in self.data:
+            return False
+        self.data[key] = (value, ttl)
+        return True
+
+    async def rate_limit_hit(
+        self, key: str, limit: int, window_seconds: int = 60
+    ) -> tuple[bool, int, int]:
+        current = monotonic()
+        hits = self.windows.get(key, deque())
+        while hits and hits[0] <= current - window_seconds:
+            hits.popleft()
+        allowed = len(hits) < limit
+        if allowed:
+            hits.append(current)
+            self.windows[key] = hits
+        delay = (
+            max(1, math.ceil(window_seconds + hits[0] - current))
+            if hits
+            else window_seconds
+        )
+        remaining = max(0, limit - len(hits))
+        return allowed, remaining, delay
+
     async def close(self) -> None:
         self.data.clear()
+        self.windows.clear()
