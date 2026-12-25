@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     environment: Literal["development", "production"] = "development"
     storage_mode: Literal["memory", "sqlite", "postgres"] = "memory"
     cache_mode: Literal["memory", "redis"] = "memory"
+    cache_namespace: str = Field(default="nexus", min_length=1, max_length=64)
     ai_provider: Literal["disabled", "mock", "openai", "ollama"] = "mock"
     ai_base_url: str = ""
     ai_api_key: SecretStr | None = None

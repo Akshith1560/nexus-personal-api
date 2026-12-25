@@ -1,16 +1,16 @@
 # NEXUS Handoff State
 
 - **Active Branch**: `rc/phase8-live-one-ui-stabilization`
-- **Verified Base Commit**: `b06499ff126e1e8bb4fa547eb8581779907b31bf` (`hardening/live-one-ui-core-safety`)
-- **Reconciled Feature Commit**: `c773da8` (`feat/priority-2-3-webhooks-redis-gateway`)
+- **Prior Verified Checkpoint**: `adfe37cc3aff22e675106cc48ef1ec8c74005f8b`
+- **Authoritative Prior CI Runs**:
+  - `Nexus checks` `51818078728`: unit `89/89 PASS` (`92%`), Postgres migrations `PASS`, Redis primitives `PASS`, Gateway `PASS`, Console build `42/42 PASS`, Live FastAPI `PASS`; `verify-services.sh` `41 PASS / 14 FAIL` (HTTP 429 shared Redis bucket); Playwright `5 PASS / 6 FAIL` (`hub.spec.ts` heading strict-mode + `800px` sidebar link).
+  - `Lighthouse` `51818078817`: **PASS**.
 - **Stable Main**: `59270fa` (untouched)
-- **Last Verified Local Gates (2026-12-25)**:
-  - `python3 infra/scripts/verify.py`: **PASS** (`89 passed`, `94%` coverage, `0` ruff/mypy issues)
-  - `pnpm --filter @nexus/gateway typecheck && test`: **PASS** (`6/6 passed`)
+- **Phase 8.1 Verified Local Gates (2026-12-25)**:
+  - `python3 infra/scripts/verify.py`: **PASS** (`92 passed`, `94%` coverage, `0` ruff/mypy issues)
+  - `pnpm --filter @nexus/gateway typecheck && test`: **PASS** (`9/9 passed`)
   - `pnpm --filter @nexus/console typecheck && build`: **PASS** (`42/42` routes compiled)
-  - Live SQLite Alembic + FastAPI smoke (`/health`, `/ready`, `POST /v1/hub/bookmarks`): **PASS**
-  - `bash -n infra/scripts/verify-services.sh infra/scripts/run-live-e2e.sh`: **PASS**
 - **Awaiting GitHub Actions CI Verification**:
-  - Playwright Chromium live-backend E2E (`infra/scripts/run-live-e2e.sh` in `Nexus checks`)
-  - Lighthouse CI (`performance >= 95`, `CLS <= 0.05` in `Lighthouse`)
-  - Docker Postgres + Redis (`infra/scripts/verify-services.sh` in `Nexus checks`)
+  - Docker Postgres + Redis (`infra/scripts/verify-services.sh` with `CACHE_NAMESPACE` test isolation)
+  - Playwright Chromium live-backend E2E (`infra/scripts/run-live-e2e.sh` with fixed `hub.spec.ts` & expanded `workspace.spec.ts`)
+  - Lighthouse CI + `lighthouse-reports` artifact upload

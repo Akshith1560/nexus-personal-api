@@ -176,10 +176,13 @@ async def _deliver_one(
 async def dispatch_pending(
     store: SQLStore, settings: Settings, *, limit: int = 20
 ) -> dict[str, int]:
-    """Process due webhook outbox deliveries with HMAC signing and SSRF guard."""
+    """Process due webhook outbox deliveries with atomic claiming, HMAC signing, and SSRF guard."""
     stamp = now()
+    claim_lease_seconds = max(30, settings.webhook_timeout_seconds * 4)
+    lease_until = stamp + timedelta(seconds=claim_lease_seconds)
+
     async with store.transaction() as conn:
-        pending = (
+        candidates = (
             (
                 await conn.execute(
                     select(
@@ -210,6 +213,28 @@ async def dispatch_pending(
             .mappings()
             .all()
         )
+        pending: list[dict[str, Any]] = []
+        for candidate in candidates:
+            claim = await conn.execute(
+                webhook_deliveries.update()
+                .where(
+                    webhook_deliveries.c.id == candidate["id"],
+                    webhook_deliveries.c.deleted_at.is_(None),
+                    webhook_deliveries.c.delivered_at.is_(None),
+                    webhook_deliveries.c.attempts == candidate["attempts"],
+                    (
+                        webhook_deliveries.c.next_retry_at.is_(None)
+                        | (webhook_deliveries.c.next_retry_at <= stamp)
+                    ),
+                )
+                .values(
+                    attempts=int(candidate["attempts"]) + 1,
+                    next_retry_at=lease_until,
+                    updated_at=stamp,
+                )
+            )
+            if claim.rowcount == 1:
+                pending.append(dict(candidate))
 
     stats = {"attempted": 0, "delivered": 0, "failed": 0, "blocked": 0}
     key_bytes = master_key_bytes(settings)

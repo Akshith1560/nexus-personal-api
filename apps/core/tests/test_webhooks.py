@@ -1,3 +1,4 @@
+import asyncio
 import os
 from datetime import timedelta
 from secrets import token_urlsafe
@@ -7,6 +8,7 @@ from aiohttp import web
 from fastapi.testclient import TestClient
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import create_async_engine
 
 from nexus_core.config import Settings
 from nexus_core.main import create_app
@@ -16,7 +18,7 @@ from nexus_core.modules.webhooks.crypto import (
     verify_signature,
 )
 from nexus_core.modules.webhooks.outbox import dispatch_pending
-from nexus_core.storage.models import now, webhook_deliveries, webhooks
+from nexus_core.storage.models import metadata, now, webhook_deliveries, webhooks
 
 
 def test_webhook_secret_encryption_roundtrip_and_tamper_detection() -> None:
@@ -238,5 +240,111 @@ async def test_transactional_outbox_hmac_signing_retry_and_ssrf_dispatch_guard()
                     f"/v1/system/webhooks/{hook['id']}", headers=headers
                 )
                 assert deleted.status_code == 200
+    finally:
+        await runner.cleanup()
+
+
+@pytest.mark.asyncio
+async def test_webhook_bounded_retry_exhaustion_and_restart_recovery(
+    tmp_path: os.PathLike[str],
+) -> None:
+    """Verify bounded retry exhaustion and outbox survival across worker restarts."""
+    hits = {"count": 0}
+    mode = {"status": 503}
+
+    async def handle_hook(request: web.Request) -> web.Response:
+        hits["count"] += 1
+        return web.Response(status=mode["status"], text="test")
+
+    server_app = web.Application()
+    server_app.router.add_post("/hook", handle_hook)
+    runner = web.AppRunner(server_app)
+    await runner.setup()
+    site = web.TCPSite(runner, "127.0.0.1", 0)
+    await site.start()
+    port = site._server.sockets[0].getsockname()[1]  # type: ignore[union-attr]
+    target_url = f"http://127.0.0.1:{port}/hook"
+
+    db_file = os.path.join(os.fspath(tmp_path), "webhook_restart.db")
+    init_engine = create_async_engine(f"sqlite+aiosqlite:///{db_file}")
+    async with init_engine.begin() as conn:
+        await conn.run_sync(metadata.create_all)
+    await init_engine.dispose()
+    master = "m" * 40
+    settings = Settings(
+        storage_mode="sqlite",
+        database_url=f"sqlite+aiosqlite:///{db_file}",
+        cache_mode="memory",
+        master_api_key=master,
+        webhook_encryption_key="w" * 48,
+        webhook_allow_loopback_for_tests=True,
+        webhook_max_attempts=2,
+    )
+    headers = {"X-API-Key": master}
+
+    try:
+        # Phase 1: create webhook & enqueue test event, then shut down app (simulated restart)
+        app1 = create_app(settings)
+        async with (
+            app1.router.lifespan_context(app1),
+            AsyncClient(
+                transport=ASGITransport(app=app1), base_url="http://test"
+            ) as c1,
+        ):
+            created = await c1.post(
+                "/v1/system/webhooks",
+                headers=headers,
+                json={
+                    "name": "Restart Hook",
+                    "target_url": target_url,
+                    "events": ["*"],
+                },
+            )
+            assert created.status_code == 201
+            hook_id = created.json()["data"]["id"]
+            queued = await c1.post(
+                f"/v1/system/webhooks/{hook_id}/test", headers=headers
+            )
+            assert queued.status_code == 201
+
+        # Phase 2: fresh app instance boots against same SQLite DB and exhausts max_attempts=2
+        app2 = create_app(settings)
+        async with app2.router.lifespan_context(app2):
+            for _ in range(2):
+                async with app2.state.store.transaction() as conn:
+                    await conn.execute(
+                        webhook_deliveries.update()
+                        .where(webhook_deliveries.c.webhook_id == hook_id)
+                        .values(next_retry_at=now() - timedelta(seconds=5))
+                    )
+                res = await dispatch_pending(app2.state.store, settings)
+                assert res["failed"] == 1
+
+            # 3rd dispatch must NOT retry exhausted delivery (bounded retries)
+            after_exhaust = await dispatch_pending(app2.state.store, settings)
+            assert after_exhaust == {
+                "attempted": 0,
+                "delivered": 0,
+                "failed": 0,
+                "blocked": 0,
+            }
+            assert hits["count"] == 2
+
+            # Queue a fresh event and verify concurrent dispatch_pending does not double-deliver
+            mode["status"] = 200
+            async with AsyncClient(
+                transport=ASGITransport(app=app2), base_url="http://test"
+            ) as c2:
+                q2 = await c2.post(
+                    f"/v1/system/webhooks/{hook_id}/test", headers=headers
+                )
+                assert q2.status_code == 201
+
+            r1, r2 = await asyncio.gather(
+                dispatch_pending(app2.state.store, settings),
+                dispatch_pending(app2.state.store, settings),
+            )
+            assert r1["delivered"] + r2["delivered"] == 1
+            assert hits["count"] == 3
     finally:
         await runner.cleanup()

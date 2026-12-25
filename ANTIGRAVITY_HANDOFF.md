@@ -95,3 +95,17 @@ Read [architecture](.agents/ARCHITECTURE.md), [roadmap](.agents/ROADMAP_INFINITE
 - **Repairs**: Fixed CI `51814216758` (`hub.spec.ts` App Router navigation + live SQLite E2E harness, `workspace.spec.ts` WCAG AA/AAA `--active-bg`/`--active-fg` tokens across all 12 theme×accent combos) and CI `51814216754` (Lighthouse CLS & TBT recovery via `next/font/google`, zero-CLS 240×240 emblem container, interaction-activated 3D facade without `@react-three/drei` `<Environment>`).
 - **Local Verified**: `verify.py` (89 passed, 94%), `@nexus/gateway` (6/6 passed), `@nexus/console` (typecheck + 42/42 routes built), live SQLite Alembic + FastAPI smoke.
 - **Awaiting CI**: Playwright Chromium, Lighthouse CI, Docker Postgres/Redis `verify-services.sh`.
+
+
+---
+
+## Phase 8.1 Release Candidate Update (2026-12-25 UTC · `rc/phase8-live-one-ui-stabilization`)
+
+- **Prior Checkpoint**: `adfe37cc3aff22e675106cc48ef1ec8c74005f8b` (`Nexus checks` `51818078728`, `Lighthouse` `51818078817` **PASS**).
+- **Resolved CI Regressions**:
+  1. Added `CACHE_NAMESPACE` key prefixing (`RedisCache` & `MemoryCache`) + per-test `conftest.py` isolation to eliminate shared-Redis HTTP 429 collisions in `verify-services.sh` while preserving production `120 rpm` atomic Lua limits.
+  2. Added atomic optimistic-lock lease claiming in `apps/core/src/nexus_core/modules/webhooks/outbox.py` to prevent concurrent duplicate webhook deliveries.
+  3. Fixed `apps/console/tests/hub.spec.ts` (`main` `h1` scoping + `800px` sidebar `"Hub"` link), added `AuthGate` + reload persistence E2E test, and expanded `workspace.spec.ts` across `320px`–`1280px` breakpoints.
+  4. Expanded `apps/gateway/tests/gateway.test.ts` (`9/9 PASS`) and added `.lighthouseci` artifact upload in `.github/workflows/lighthouse.yml`.
+- **Verified Locally**: `python3 infra/scripts/verify.py` (`92 passed`, `94%` coverage, `0` ruff/mypy), `@nexus/gateway` (`typecheck` + `9/9`), `@nexus/console` (`typecheck` + `42/42` build).
+- **Awaiting CI**: Push `rc/phase8-live-one-ui-stabilization` to verify `verify-services.sh` (`55/55`), Playwright (`run-live-e2e.sh`), and Lighthouse artifact retention before merging into `main`.

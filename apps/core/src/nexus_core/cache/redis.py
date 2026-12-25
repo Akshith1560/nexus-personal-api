@@ -38,11 +38,18 @@ return {allowed, math.max(0, limit - count), delay_ms}
 
 
 class RedisCache:
-    def __init__(self, url: str) -> None:
+    def __init__(self, url: str, namespace: str = "nexus") -> None:
+        cleaned = namespace.strip().rstrip(":")
+        if not cleaned:
+            raise ValueError("Cache namespace must not be empty")
+        self.namespace = cleaned
         self.client: Any = Redis.from_url(url, socket_timeout=4)
 
+    def _key(self, key: str) -> str:
+        return f"{self.namespace}:{key}"
+
     async def get(self, key: str) -> bytes | None:
-        result = await self.client.get("nexus:" + key)
+        result = await self.client.get(self._key(key))
         if result is None:
             return None
         return result.encode() if isinstance(result, str) else bytes(result)
@@ -50,15 +57,15 @@ class RedisCache:
     async def set(self, key: str, value: bytes, ttl: int) -> None:
         if ttl <= 0:
             raise ValueError("Positive TTL required")
-        await self.client.set("nexus:" + key, value, ex=ttl)
+        await self.client.set(self._key(key), value, ex=ttl)
 
     async def delete(self, key: str) -> None:
-        await self.client.delete("nexus:" + key)
+        await self.client.delete(self._key(key))
 
     async def set_if_absent(self, key: str, value: bytes, ttl: int) -> bool:
         if ttl <= 0:
             raise ValueError("Positive TTL required")
-        result = await self.client.set("nexus:" + key, value, ex=ttl, nx=True)
+        result = await self.client.set(self._key(key), value, ex=ttl, nx=True)
         return bool(result)
 
     async def rate_limit_hit(
@@ -68,7 +75,7 @@ class RedisCache:
         window_ms = window_seconds * 1000
         member = f"{now_ms}:{uuid4().hex}"
         raw = await self.client.eval(
-            _RATE_LIMIT_LUA, 1, "nexus:" + key, now_ms, window_ms, limit, member
+            _RATE_LIMIT_LUA, 1, self._key(key), now_ms, window_ms, limit, member
         )
         allowed = bool(int(raw[0]))
         remaining = int(raw[1])

@@ -320,7 +320,7 @@ async function attachFallbackApiStub(page: Page, baseUrl: string) {
   });
 }
 
-async function connectAndUnlock(page: Page) {
+async function connectBackendOnly(page: Page) {
   const apiUrl = LIVE_API_URL || "http://127.0.0.1:8010";
   if (!LIVE_API_URL) {
     await attachFallbackApiStub(page, apiUrl);
@@ -331,6 +331,10 @@ async function connectAndUnlock(page: Page) {
   await expect(page.getByText("connected", { exact: true }).first()).toBeVisible({
     timeout: 10000,
   });
+}
+
+async function connectAndUnlock(page: Page) {
+  await connectBackendOnly(page);
   await page.getByLabel("X-API-Key").fill(LIVE_API_KEY);
   await page.getByRole("button", { name: "Apply Key to Tab Session" }).click();
   await expect(page.getByRole("button", { name: "Clear Key" })).toBeVisible();
@@ -345,7 +349,7 @@ async function navigateToHub(page: Page, width: number) {
   } else if (width <= 1080) {
     await page
       .getByRole("complementary", { name: "Workspace navigation" })
-      .getByRole("link", { name: "Hub Overview", exact: true })
+      .getByRole("link", { name: "Hub", exact: true })
       .click();
   } else {
     await page
@@ -354,7 +358,9 @@ async function navigateToHub(page: Page, width: number) {
       .click();
   }
   await expect(page).toHaveURL(/\/hub$/);
-  await expect(page.getByRole("heading", { name: "Personal Hub" })).toBeVisible();
+  await expect(
+    page.getByRole("main").getByRole("heading", { level: 1, name: "Personal Hub" }),
+  ).toBeVisible();
 }
 
 for (const width of [320, 800, 1280]) {
@@ -392,7 +398,10 @@ for (const width of [320, 800, 1280]) {
     await expect(row).toHaveCount(0);
 
     // 2. Trash & Restore workflow via breadcrumb -> Hub -> Trash
-    await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Personal Hub" }).click();
+    await page
+      .getByRole("navigation", { name: "Breadcrumb" })
+      .getByRole("link", { name: "Personal Hub" })
+      .click();
     await expect(page).toHaveURL(/\/hub$/);
     await page.getByRole("link", { name: /Open Trash/i }).click();
     await expect(page).toHaveURL(/\/hub\/trash$/);
@@ -402,14 +411,22 @@ for (const width of [320, 800, 1280]) {
     await trashRow.getByRole("button", { name: "Restore" }).click();
     await expect(trashRow).toHaveCount(0);
 
-    await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Personal Hub" }).click();
+    await page
+      .getByRole("navigation", { name: "Breadcrumb" })
+      .getByRole("link", { name: "Personal Hub" })
+      .click();
     await page.getByRole("link", { name: /Open Bookmarks/i }).click();
     await expect(
-      page.locator(".grouped-row", { hasText: uniqueTitle }).getByRole("button", { name: /^Read$/ }),
+      page
+        .locator(".grouped-row", { hasText: uniqueTitle })
+        .getByRole("button", { name: /^Read$/ }),
     ).toBeVisible();
 
     // 3. Notes & immutable revisions workflow
-    await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Personal Hub" }).click();
+    await page
+      .getByRole("navigation", { name: "Breadcrumb" })
+      .getByRole("link", { name: "Personal Hub" })
+      .click();
     await page.getByRole("link", { name: /Open Notes/i }).click();
     await expect(page).toHaveURL(/\/hub\/notes$/);
 
@@ -513,4 +530,43 @@ test("Transfer exports JSON and CSV cleanly (1280px)", async ({ page }) => {
 
   await page.getByRole("button", { name: "Export CSV", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("Download started.");
+});
+
+test("AuthGate blocks unauthenticated Hub access and data persists after reload (1280px)", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await connectBackendOnly(page);
+  await navigateToHub(page, 1280);
+
+  await page.getByRole("link", { name: /Open Bookmarks/i }).click();
+  await expect(page).toHaveURL(/\/hub\/bookmarks$/);
+
+  // Without a tab-memory key, AuthGate must block private Hub reads/writes.
+  await expect(
+    page.getByRole("main").getByRole("heading", { level: 2, name: /Authorization required/i }),
+  ).toBeVisible();
+  await expect(page.getByText(/never written to/i)).toBeVisible();
+
+  // Unlock inline via AuthGate and verify key is never persisted in localStorage.
+  await page.getByLabel("Scoped API key").fill(LIVE_API_KEY);
+  await page.getByRole("button", { name: "Unlock workspace" }).click();
+
+  const persistedTitle = `Persisted bookmark ${Date.now()}`;
+  await page.getByLabel("Title", { exact: true }).fill(persistedTitle);
+  await page.getByLabel("URL", { exact: true }).fill("https://example.org/persisted");
+  await page.getByRole("button", { name: "Save Bookmark" }).click();
+  await expect(page.locator(".grouped-row", { hasText: persistedTitle })).toBeVisible();
+
+  const storedValues = await page.evaluate(() => JSON.stringify(localStorage));
+  expect(storedValues).not.toContain(LIVE_API_KEY);
+
+  // Reloading drops the in-memory key (AuthGate returns), and re-unlocking loads the persisted row.
+  await page.reload();
+  await expect(
+    page.getByRole("main").getByRole("heading", { level: 2, name: /Authorization required/i }),
+  ).toBeVisible();
+  await page.getByLabel("Scoped API key").fill(LIVE_API_KEY);
+  await page.getByRole("button", { name: "Unlock workspace" }).click();
+  await expect(page.locator(".grouped-row", { hasText: persistedTitle })).toBeVisible();
 });

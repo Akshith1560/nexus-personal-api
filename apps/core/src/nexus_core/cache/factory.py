@@ -6,7 +6,7 @@ from .redis import RedisCache
 
 def cache(settings: Settings) -> Cache:
     return (
-        MemoryCache()
+        MemoryCache(namespace=settings.cache_namespace)
         if settings.cache_mode == "memory"
-        else RedisCache(settings.redis_url)
+        else RedisCache(settings.redis_url, namespace=settings.cache_namespace)
     )

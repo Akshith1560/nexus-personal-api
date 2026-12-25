@@ -141,6 +141,79 @@ describe("NEXUS Gateway strict header stripping & security headers", () => {
     expect(res.headers.get("x-frame-options")).toBe("DENY");
   });
 
+  it("sanitizes invalid X-Request-ID headers and forwards JSON mutation bodies", async () => {
+    let capturedBody = "";
+    let capturedReqId = "";
+
+    const app = createGatewayApp({
+      config: BASE_CONFIG,
+      fetchImpl: async (_input, init) => {
+        const headers = new Headers(init?.headers);
+        capturedReqId = headers.get("x-request-id") ?? "";
+        capturedBody = init?.body
+          ? new TextDecoder().decode(init.body as ArrayBuffer)
+          : "";
+        return new Response(JSON.stringify({ data: { id: "bm_1" } }), {
+          status: 201,
+          headers: { "Content-Type": "application/json" },
+        });
+      },
+    });
+
+    const payload = JSON.stringify({
+      title: "NEXUS Spec",
+      url: "https://example.org/",
+    });
+    const res = await app.request("/v1/hub/bookmarks", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-API-Key": "nxs_live_key",
+        "X-Request-ID": "bad id with spaces & <script>",
+      },
+      body: payload,
+    });
+
+    expect(res.status).toBe(201);
+    expect(capturedBody).toBe(payload);
+    expect(capturedReqId).toMatch(/^[A-Za-z0-9._-]{8,64}$/);
+    expect(capturedReqId).not.toContain(" ");
+    expect(res.headers.get("x-request-id")).toBe(capturedReqId);
+  });
+
+  it("passes through upstream 401 and 403 auth responses with security headers intact", async () => {
+    const app = createGatewayApp({
+      config: BASE_CONFIG,
+      fetchImpl: async (input) => {
+        const url = String(input);
+        const status = url.includes("bookmarks") ? 401 : 403;
+        return new Response(
+          JSON.stringify({
+            type: "about:blank",
+            title: status === 401 ? "Unauthorized" : "Forbidden",
+            status,
+          }),
+          {
+            status,
+            headers: {
+              "Content-Type": "application/problem+json",
+              Server: "uvicorn",
+            },
+          },
+        );
+      },
+    });
+
+    const unauth = await app.request("/v1/hub/bookmarks");
+    expect(unauth.status).toBe(401);
+    expect(unauth.headers.get("server")).toBeNull();
+    expect(unauth.headers.get("x-content-type-options")).toBe("nosniff");
+
+    const forbidden = await app.request("/v1/hub/notes");
+    expect(forbidden.status).toBe(403);
+    expect(forbidden.headers.get("x-frame-options")).toBe("DENY");
+  });
+
   it("streams SSE responses on POST /v1/ai/stream without altering content-type", async () => {
     const encoder = new TextEncoder();
     const stream = new ReadableStream({
@@ -198,7 +271,7 @@ describe("NEXUS Gateway strict header stripping & security headers", () => {
     expect(timedOut.headers.get("content-type")).toBe("application/problem+json");
   });
 
-  it("enforces explicit CORS allowlist and exposes /gateway/health envelope", async () => {
+  it("enforces explicit CORS allowlist, handles preflight OPTIONS, and exposes /gateway/health envelope", async () => {
     const app = createGatewayApp({ config: BASE_CONFIG });
 
     const health = await app.request("/gateway/health", {
@@ -216,9 +289,31 @@ describe("NEXUS Gateway strict header stripping & security headers", () => {
     expect(body.data.service).toBe("nexus-gateway");
     expect(body.meta.version).toBe("1.0.0");
 
+    const preflight = await app.request("/v1/hub/bookmarks", {
+      method: "OPTIONS",
+      headers: {
+        Origin: "https://console.nexus.dev",
+        "Access-Control-Request-Method": "POST",
+        "Access-Control-Request-Headers": "X-API-Key, Content-Type",
+      },
+    });
+    expect(preflight.status).toBe(204);
+    expect(preflight.headers.get("access-control-allow-origin")).toBe(
+      "https://console.nexus.dev",
+    );
+    expect(preflight.headers.get("access-control-allow-methods")).toContain("POST");
+
     const untrusted = await app.request("/gateway/health", {
       headers: { Origin: "https://evil.example.com" },
     });
     expect(untrusted.headers.get("access-control-allow-origin")).toBeNull();
+  });
+
+  it("rejects malformed NEXUS_CORE_ORIGIN in config validation", () => {
+    expect(() =>
+      parseGatewayConfig({
+        NEXUS_CORE_ORIGIN: "not-a-valid-url",
+      }),
+    ).toThrow();
   });
 });

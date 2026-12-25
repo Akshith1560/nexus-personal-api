@@ -36,3 +36,16 @@
   - Live Hub & E2E: Migrated `habits.tsx`, `expenses.tsx`, `transfer.tsx` to `useNexus().apiBase`; rewrote `hub.spec.ts` for App Router links across `320px`/`800px`/`1280px`; added `infra/scripts/run-live-e2e.sh` and wired `.github/workflows/ci.yml` to run Playwright against a live isolated FastAPI + SQLite server; added `.gitattributes` (`*.sh text eol=lf`).
 - **Verified Local Checks**: Backend `verify.py` (`89 passed`, `94%` coverage, `0` ruff/mypy errors), Gateway (`typecheck` + `6/6 passed`), Console (`typecheck` + `42/42` routes built), live SQLite Alembic + FastAPI smoke (`PASS`), shell syntax (`PASS`).
 - **Pending CI Verification**: Playwright Chromium execution, Lighthouse CI scores, Docker Postgres/Redis `verify-services.sh`.
+
+## Phase 8.1 — Distributed Reliability, Live Functionality & Release Certification (2026-12-25)
+- **Branch**: `rc/phase8-live-one-ui-stabilization` (checkpoint `adfe37cc3aff22e675106cc48ef1ec8c74005f8b`; `main` untouched).
+- **Authoritative CI Evidence (`adfe37c`)**:
+  - `Nexus checks` (`51818078728`): unit `89/89 PASS` (`92%`), Postgres migrations `PASS`, Redis primitives `PASS`, Gateway `PASS`, Console `42/42 PASS`, Live FastAPI `PASS`; `verify-services.sh` `41 PASS / 14 FAIL` (HTTP 429 shared Redis rate-limit bucket); Playwright `5 PASS / 6 FAIL` (`hub.spec.ts` heading strict-mode collision + `800px` sidebar link mismatch).
+  - `Lighthouse` (`51818078817`): **PASS**.
+- **Root Causes & Fixes**:
+  - **Distributed Rate-Limiting Isolation**: Added `CACHE_NAMESPACE` (`config.py`, `RedisCache`, `MemoryCache`, `factory.py`) and per-test `autouse` isolation in `apps/core/tests/conftest.py` so tests never collide on `nexus:rl:ip:testclient` while production `rate_limit_rpm=120` and atomic Lua enforcement remain unchanged. Added window-expiry, cross-instance namespace isolation, and restart persistence tests in `test_redis_primitives.py`.
+  - **Webhook Concurrency Fix**: Discovered and fixed a real concurrent duplicate-delivery race in `apps/core/src/nexus_core/modules/webhooks/outbox.py` via atomic optimistic-lock lease claiming (`attempts` + `next_retry_at` predicate) without schema changes. Verified bounded retries, restart recovery, and concurrent worker deduplication in `test_webhooks.py`.
+  - **Playwright Locator & Live Persistence Certification**: Scoped `hub.spec.ts` heading assertions to `main` `h1`, fixed `800px` sidebar navigation to click `"Hub"`, added `AuthGate` + reload persistence E2E test, and expanded `workspace.spec.ts` across `320/760/761/800/1080/1081/1280px` + 12 One UI Axe checks.
+  - **Hono Gateway & Lighthouse Artifact Retention**: Expanded `apps/gateway/tests/gateway.test.ts` to `9/9 PASS` (`X-Request-ID` sanitization, mutation body forwarding, 401/403 passthrough, CORS preflight, config validation) and added SHA-pinned `actions/upload-artifact@043fb46...` (`v7.0.1`) to `.github/workflows/lighthouse.yml`.
+- **Verified Local Checks**: `verify.py` (`92 passed`, `94%` coverage, `0` ruff/mypy issues), Gateway (`typecheck` + `9/9 passed`), Console (`typecheck` + `42/42` routes built).
+- **Pending CI Verification**: Docker `verify-services.sh`, Playwright Chromium `run-live-e2e.sh`, Lighthouse CI + report artifact upload.
