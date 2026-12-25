@@ -1,12 +1,7 @@
-# NEXUS Limitations-to-Strength Register (2026-12-25)
+# NEXUS — Limitations & Blockers Register (Phase 8)
 
-| ID | Affected Component | Severity | Root Cause | Status | Resolution / Next Action |
-| --- | --- | --- | --- | --- | --- |
-| LIM-001 | `apps/console/src/lib/env.ts` | Critical | `NEXT_PUBLIC_DEMO_MODE` defaulted to `"true"` | RESOLVED | Defaulted to `"false"`; added honest Setup Required & Disconnected banners |
-| LIM-002 | `apps/console/src/app/page.tsx` | High | Single-page `useState` tabs broke URLs, deep links, back/forward | RESOLVED | Replaced with 42 real Next.js 16 App Router pages |
-| LIM-003 | `apps/console/src/app/page.tsx` | Medium | `<Command /> K` rendered unwanted `K` badge in header | RESOLVED | Removed `K` element completely; replaced with balanced Search + Quick Controls + Settings |
-| LIM-004 | `apps/console/src/app/ai.tsx` | High | Sent `prompt_slug` instead of `template_slug` and scope `ai:invoke` instead of `ai:exec` | RESOLVED | Fixed payload contract and scopes in `/ai/playground` and `/api-keys` |
-| LIM-005 | `apps/console/src/app/sculpture.tsx` | Medium | Muddy double-torus-knot lacked silhouette clarity, offscreen pause, and disposal | RESOLVED | Replaced with 3 distinct interlocking beveled loops + `IntersectionObserver` pause + WebGL disposal + crisp SVG fallback |
-| LIM-006 | `apps/core` Webhooks | Medium | Transactional outbox & encrypted HMAC signing secret storage not yet built | PENDING (Priority 3) | Tracked cleanly on `/ai/webhooks` via live OpenAPI inspection |
-| LIM-007 | `apps/console` E2E Browsers | Medium | Playwright browser binaries unavailable in sandbox VM | BLOCKED (local/CI) | Updated `workspace.spec.ts`; run locally or via GitHub Actions CI |
-| LIM-008 | Live Cloud Hosting | Medium | No Vercel/Render/Neon tokens in sandbox; requires owner auth | BLOCKED (owner auth) | Push branch to GitHub to trigger Vercel preview & Render deploy with `NEXT_PUBLIC_API_URL` |
+1. **Playwright Chromium Execution in Sandbox — `BLOCKED`**: The sandbox VM does not have Chromium system libraries installed. All Playwright tests (`workspace.spec.ts`, `hub.spec.ts`) and `infra/scripts/run-live-e2e.sh` are verified for TypeScript compilation, shell syntax, and live FastAPI + SQLite startup; full browser execution is `UNVERIFIED` until GitHub Actions `Nexus checks` runs on `rc/phase8-live-one-ui-stabilization`.
+2. **Lighthouse CI Execution in Sandbox — `BLOCKED`**: Headless Chrome / Lighthouse CLI cannot run in the sandbox VM. Performance (`>= 95`) and CLS (`<= 0.05`) recovery remain `UNVERIFIED` until GitHub Actions `Lighthouse` runs on `rc/phase8-live-one-ui-stabilization`.
+3. **Docker Postgres & Redis Verification (`verify-services.sh`) — `BLOCKED` (Sandbox)**: Docker daemon is unavailable in the sandbox VM. Windows CRLF line-ending failure (`set: pipefail\r`) is fixed permanently via `.gitattributes` (`*.sh text eol=lf`); live container tests run in GitHub Actions `core` job.
+4. **External Cloud Deployment — `BLOCKED` (Credentials)**: No Vercel, Render, Neon, Upstash, or GitHub push credentials exist in the sandbox.
+5. **Legacy Unused Files**: `apps/console/src/app/hub.tsx` and `apps/console/src/app/ai.tsx` are no longer imported by any App Router page; retained for reference until post-certification cleanup.

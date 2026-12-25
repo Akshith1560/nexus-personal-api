@@ -185,7 +185,7 @@ async def list_providers(req: Request, _actor: Executor) -> Result:
 
 @idempotent(router, "POST", "/complete")
 async def complete(req: Request, body: CompletionRequest, writer: Executor) -> Result:
-    req.app.state.check_limit(req, f"ai:{writer}", AI_RATE_LIMIT_RPM)
+    await req.app.state.check_limit(req, f"ai:{writer}", AI_RATE_LIMIT_RPM)
     prompt, system_prompt, model, slug = await _resolve_input(req, body)
     result = mock_complete(
         prompt,
@@ -236,7 +236,7 @@ async def complete(req: Request, body: CompletionRequest, writer: Executor) -> R
 async def stream(
     req: Request, body: CompletionRequest, actor: Executor
 ) -> StreamingResponse:
-    req.app.state.check_limit(req, f"ai:{actor}", AI_RATE_LIMIT_RPM)
+    await req.app.state.check_limit(req, f"ai:{actor}", AI_RATE_LIMIT_RPM)
     prompt, system_prompt, model, slug = await _resolve_input(req, body)
     run_id = str(uuid4())
     input_tokens = estimate_tokens(f"{system_prompt}\n{prompt}".strip())

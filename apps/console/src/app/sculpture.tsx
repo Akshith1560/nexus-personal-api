@@ -1,7 +1,6 @@
 "use client";
 
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Environment, Lightformer } from "@react-three/drei";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 
@@ -9,6 +8,7 @@ type SculptureProps = {
   fallback: () => void;
   reducedMotion: boolean;
   inView: boolean;
+  onReady?: () => void;
 };
 
 const LOOP_SPECS: {
@@ -47,11 +47,11 @@ function InterlockingLoops({
   const groupRef = useRef<THREE.Group>(null);
   const slowFrames = useRef(0);
 
-  // Smooth, beveled ring geometry with clean silhouette separation
-  const geometry = useMemo(() => {
-    const geom = new THREE.TorusGeometry(1.12, 0.21, 48, 128);
-    return geom;
-  }, []);
+  // Clean beveled ring geometry optimized for crisp silhouette & fast shader init
+  const geometry = useMemo(
+    () => new THREE.TorusGeometry(1.12, 0.21, 32, 96),
+    [],
+  );
 
   const materials = useMemo(
     () =>
@@ -60,11 +60,11 @@ function InterlockingLoops({
           new THREE.MeshPhysicalMaterial({
             color: spec.color,
             emissive: spec.emissive,
-            emissiveIntensity: 0.16,
-            metalness: 0.42,
-            roughness: 0.16,
-            clearcoat: 1.0,
-            clearcoatRoughness: 0.12,
+            emissiveIntensity: 0.2,
+            metalness: 0.38,
+            roughness: 0.18,
+            clearcoat: 0.95,
+            clearcoatRoughness: 0.14,
             reflectivity: 0.9,
           }),
       ),
@@ -131,45 +131,34 @@ export default function Sculpture({
   fallback,
   reducedMotion,
   inView,
+  onReady,
 }: SculptureProps) {
   return (
     <Canvas
-      dpr={[1, 2]}
+      dpr={[1, 1.5]}
       frameloop={inView && !reducedMotion ? "always" : "demand"}
       camera={{ position: [0, 0, 5.4], fov: 36 }}
-      gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
+      gl={{
+        antialias: true,
+        alpha: true,
+        powerPreference: "high-performance",
+      }}
+      onCreated={() => onReady?.()}
     >
       <ContextGuard fallback={fallback} />
-      <ambientLight intensity={0.7} />
-      <directionalLight position={[4, 5, 6]} intensity={1.35} color="#ffffff" />
+      <hemisphereLight args={["#e0f2fe", "#1e1b4b", 1.1]} />
+      <ambientLight intensity={0.45} />
+      <directionalLight position={[4, 5, 6]} intensity={1.6} color="#ffffff" />
       <directionalLight
         position={[-5, -3, 3]}
-        intensity={0.65}
+        intensity={0.9}
         color="#38bdf8"
       />
-      <Environment resolution={128}>
-        <Lightformer
-          color="#ffffff"
-          intensity={3.5}
-          position={[0, 4, 3]}
-          scale={[6, 1.2, 1]}
-          onUpdate={(o) => o.lookAt(0, 0, 0)}
-        />
-        <Lightformer
-          color="#38bdf8"
-          intensity={2.8}
-          position={[4, 0, 2]}
-          scale={[4, 1, 1]}
-          onUpdate={(o) => o.lookAt(0, 0, 0)}
-        />
-        <Lightformer
-          color="#8b5cf6"
-          intensity={2.4}
-          position={[-4, -2, 2]}
-          scale={[4, 1, 1]}
-          onUpdate={(o) => o.lookAt(0, 0, 0)}
-        />
-      </Environment>
+      <directionalLight
+        position={[-3, 4, -4]}
+        intensity={0.85}
+        color="#a78bfa"
+      />
       <InterlockingLoops fallback={fallback} reducedMotion={reducedMotion} />
     </Canvas>
   );

@@ -46,3 +46,7 @@ All 42 Next.js 16 App Router routes compiled and verified via `pnpm --filter @ne
 | `/docs/getting-started` | Documentation | Public | Local & cloud setup guide | PASS |
 | `/docs/architecture` | Documentation | Public | System layer architecture | PASS |
 | `/_not-found` | Boundary | Public | 404 recovery page | PASS |
+
+## Phase 8 Build Verification (2026-12-25)
+- Verified `42/42` Next.js 16 App Router routes compile and prerender cleanly (`next build --webpack`), including dynamic `/hub/notes/[id]`.
+- All Personal Hub sub-routes (`/hub/bookmarks`, `/hub/notes`, `/hub/notes/[id]`, `/hub/habits`, `/hub/expenses`, `/hub/transfer`, `/hub/trash`) now consume live `useNexus().apiBase` with zero static `demo` mock fallbacks.

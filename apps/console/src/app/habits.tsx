@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { CalendarCheck, Trash2, Plus } from "lucide-react";
-import { base, demo } from "../lib/env";
+import { useNexus } from "../lib/nexus-context";
 
 type Habit = {
   id: string;
@@ -19,21 +19,9 @@ type Stats = {
   heatmap: Day[];
 };
 const today = () => new Date().toISOString().slice(0, 10);
-function sample(target: number, count: number): Stats {
-  const complete = Number(count >= target);
-  const now = Date.now();
-  return {
-    current_streak: complete,
-    longest_streak: complete,
-    period_count: count,
-    completion_rate_30d: complete,
-    heatmap: Array.from({ length: 90 }, (_, i) => ({
-      date: new Date(now - (89 - i) * 86400000).toISOString().slice(0, 10),
-      count: i === 89 ? count : 0,
-    })),
-  };
-}
+
 export function Habits({ secret }: { secret: string }) {
+  const { apiBase } = useNexus();
   const [list, update] = useState<Habit[]>([]);
   const [active, setActive] = useState("");
   const [stats, store] = useState<Record<string, Stats>>({});
@@ -41,6 +29,7 @@ export function Habits({ secret }: { secret: string }) {
   const [busy, wait] = useState(false);
   const [error, fail] = useState("");
   const [creating, show] = useState(false);
+
   async function run(fn: () => Promise<void>) {
     wait(true);
     fail("");
@@ -52,8 +41,10 @@ export function Habits({ secret }: { secret: string }) {
       wait(false);
     }
   }
+
   async function request(suffix: string, method = "GET", data?: object) {
-    const response = await fetch(base + "/v1/hub/habits" + suffix, {
+    if (!apiBase) throw Error("Backend API URL is not configured.");
+    const response = await fetch(apiBase + "/v1/hub/habits" + suffix, {
       method,
       redirect: "error",
       cache: "no-store",
@@ -68,6 +59,7 @@ export function Habits({ secret }: { secret: string }) {
     if (!response.ok) throw Error(json.detail || "Unable to update habits");
     return json;
   }
+
   async function load(next?: string) {
     const result = await request(
       "?limit=50" + (next ? "&cursor=" + encodeURIComponent(next) : ""),
@@ -75,18 +67,19 @@ export function Habits({ secret }: { secret: string }) {
     update((old) => (next ? [...old, ...result.data] : result.data));
     setCursor(result.meta.pagination.next_cursor);
   }
+
   useEffect(() => {
-    if (!demo) void run(() => load());
-  }, []);
+    if (apiBase && secret) void run(() => load());
+  }, [apiBase, secret]);
+
   async function inspect(item: Habit) {
-    const record = demo
-      ? (stats[item.id] ?? sample(item.target_per_period, 0))
-      : (await request("/" + item.id + "/stats")).data;
+    const record = (await request("/" + item.id + "/stats")).data;
     store((old) => ({ ...old, [item.id]: record }));
     setActive(item.id);
   }
+
   return (
-    <>
+    <div className="hub">
       <div className="row filters">
         <button className="primary" disabled={busy} onClick={() => show(true)}>
           <Plus />
@@ -97,7 +90,7 @@ export function Habits({ secret }: { secret: string }) {
       {error && (
         <p role="alert">
           {error}{" "}
-          {!demo && <button onClick={() => run(() => load())}>Reload</button>}
+          <button onClick={() => run(() => load())}>Reload</button>
         </p>
       )}
       {creating && (
@@ -116,9 +109,7 @@ export function Habits({ secret }: { secret: string }) {
               return;
             }
             void run(async () => {
-              const item: Habit = demo
-                ? { ...body, id: crypto.randomUUID(), is_archived: false }
-                : (await request("", "POST", body)).data;
+              const item: Habit = (await request("", "POST", body)).data;
               update((old) => [item, ...old]);
               show(false);
               await inspect(item);
@@ -194,7 +185,7 @@ export function Habits({ secret }: { secret: string }) {
                 onClick={() =>
                   run(async () => {
                     const patch = { is_archived: !item.is_archived };
-                    if (!demo) await request("/" + id, "PATCH", patch);
+                    await request("/" + id, "PATCH", patch);
                     update((old) =>
                       old.map((x) => (x.id === id ? { ...x, ...patch } : x)),
                     );
@@ -209,7 +200,7 @@ export function Habits({ secret }: { secret: string }) {
                 onClick={() => {
                   if (confirm("Delete this habit?"))
                     void run(async () => {
-                      if (!demo) await request("/" + id, "DELETE");
+                      await request("/" + id, "DELETE");
                       update((old) => old.filter((x) => x.id !== id));
                     });
                 }}
@@ -253,18 +244,11 @@ export function Habits({ secret }: { secret: string }) {
                         new FormData(e.currentTarget).get("count"),
                       );
                       void run(async () => {
-                        if (demo)
-                          store((old) => ({
-                            ...old,
-                            [id]: sample(item.target_per_period, count),
-                          }));
-                        else {
-                          await request("/" + id + "/checkin", "POST", {
-                            count,
-                            logged_date: today(),
-                          });
-                          await inspect(item);
-                        }
+                        await request("/" + id + "/checkin", "POST", {
+                          count,
+                          logged_date: today(),
+                        });
+                        await inspect(item);
                       });
                     }}
                   >
@@ -295,6 +279,6 @@ export function Habits({ secret }: { secret: string }) {
           Load more
         </button>
       )}
-    </>
+    </div>
   );
 }

@@ -226,6 +226,7 @@ webhooks = Table(
     Column("name", String, nullable=False),
     Column("target_url", String, nullable=False),
     Column("secret_hash", String, nullable=False),
+    Column("secret_ciphertext", String, nullable=True),
     Column("events", JSON, nullable=False),
     Column("is_active", Boolean, nullable=False),
     Column("created_at", DateTime(timezone=True), nullable=False, default=now),
@@ -245,6 +246,7 @@ webhook_deliveries = Table(
     Column("attempts", Integer, nullable=False),
     Column("next_retry_at", DateTime(timezone=True), nullable=True),
     Column("delivered_at", DateTime(timezone=True), nullable=True),
+    Column("last_error", String, nullable=True),
     Column("created_at", DateTime(timezone=True), nullable=False, default=now),
     Column(
         "updated_at", DateTime(timezone=True), nullable=False, default=now, onupdate=now

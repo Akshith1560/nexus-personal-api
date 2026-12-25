@@ -89,3 +89,9 @@ Read [architecture](.agents/ARCHITECTURE.md), [roadmap](.agents/ROADMAP_INFINITE
   - **Database pool tuning (`storage/sql.py`)**: Configurable `DB_POOL_SIZE`, `DB_MAX_OVERFLOW`, and `DB_POOL_RECYCLE` (default 5/10/300s) for managed serverless PostgreSQL (Neon/Render) without affecting SQLite.
   - **Deployment & autonomous maintenance**: Multi-stage non-root `apps/core/Dockerfile` + `.dockerignore`, zero-card `render.yaml` Blueprint (`/ready` health check), hardened `apps/console/vercel.json` headers, CI concurrency cancellation + `uv` caching, weekly grouped `.github/dependabot.yml`, and expanded `Makefile` targets (`verify`, `prod`, `export-contract`, `docker-build`).
   - **Verification**: `python3 infra/scripts/verify.py` passed `ruff check`, `ruff format --check`, strict `mypy src`, and **74 tests at 95% coverage**.
+
+## PHASE 8 RELEASE CANDIDATE (`rc/phase8-live-one-ui-stabilization`)
+- **Base**: `hardening/live-one-ui-core-safety` (`b06499ff126e1e8bb4fa547eb8581779907b31bf`) reconciled with `feat/priority-2-3-webhooks-redis-gateway` (`c773da8`).
+- **Repairs**: Fixed CI `51814216758` (`hub.spec.ts` App Router navigation + live SQLite E2E harness, `workspace.spec.ts` WCAG AA/AAA `--active-bg`/`--active-fg` tokens across all 12 theme×accent combos) and CI `51814216754` (Lighthouse CLS & TBT recovery via `next/font/google`, zero-CLS 240×240 emblem container, interaction-activated 3D facade without `@react-three/drei` `<Environment>`).
+- **Local Verified**: `verify.py` (89 passed, 94%), `@nexus/gateway` (6/6 passed), `@nexus/console` (typecheck + 42/42 routes built), live SQLite Alembic + FastAPI smoke.
+- **Awaiting CI**: Playwright Chromium, Lighthouse CI, Docker Postgres/Redis `verify-services.sh`.

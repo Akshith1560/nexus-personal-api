@@ -6,16 +6,25 @@ from collections.abc import Awaitable, Callable
 from functools import wraps
 from typing import Any, Literal
 
-from cachetools import TTLCache
 from fastapi import APIRouter, HTTPException, Request
+from pydantic import TypeAdapter
+
+from ..cache.base import Cache
+from ..cache.memory import MemoryCache
 
 type Payload = dict[str, Any]
 
+_IDEMPOTENCY_TTL_SECONDS = 86400
+_INFLIGHT_LOCK_TTL_SECONDS = 30
+_PAYLOAD_ADAPTER: TypeAdapter[Any] = TypeAdapter(Any)
+
 
 class Replay:
-    def __init__(self) -> None:
-        self.cache: TTLCache[bytes, tuple[bytes, Payload]] = TTLCache(1024, 86400)
-        self.busy: set[bytes] = set()
+    def __init__(self, backend: Cache | None = None) -> None:
+        self.backend: Cache = backend or MemoryCache()
+
+    def bind(self, backend: Cache) -> None:
+        self.backend = backend
 
     async def run(
         self, req: Request, actor: str, execute: Callable[[], Awaitable[Payload]]
@@ -26,21 +35,44 @@ class Replay:
         if not key.strip() or len(key) > 255:
             raise HTTPException(422, "Invalid Idempotency-Key")
         identity = [actor, req.method, req.url.path, req.url.query, key]
-        slot = hashlib.sha256(json.dumps(identity).encode()).digest()
-        digest = hashlib.sha256(await req.body()).digest()
-        hit = self.cache.get(slot)
-        if slot in self.busy or (hit and digest != hit[0]):
-            raise HTTPException(409, "Idempotency key in use or payload changed.")
-        if hit:
+        slot = hashlib.sha256(json.dumps(identity).encode()).hexdigest()
+        digest = hashlib.sha256(await req.body()).hexdigest()
+        result_key = f"idem:res:{slot}"
+        lock_key = f"idem:lock:{slot}"
+
+        cached = await self.backend.get(result_key)
+        if cached is not None:
+            record = json.loads(cached.decode("utf-8"))
+            if record.get("digest") != digest:
+                raise HTTPException(409, "Idempotency key in use or payload changed.")
             req.state.replayed = True
-            return hit[1]
-        self.busy.add(slot)
+            return dict(record["result"])
+
+        acquired = await self.backend.set_if_absent(
+            lock_key, b"1", _INFLIGHT_LOCK_TTL_SECONDS
+        )
+        if not acquired:
+            raise HTTPException(409, "Idempotency key in use or payload changed.")
         try:
+            # Double-check after acquiring lock in case a concurrent writer just finished.
+            cached = await self.backend.get(result_key)
+            if cached is not None:
+                record = json.loads(cached.decode("utf-8"))
+                if record.get("digest") != digest:
+                    raise HTTPException(
+                        409, "Idempotency key in use or payload changed."
+                    )
+                req.state.replayed = True
+                return dict(record["result"])
             result = await execute()
-            self.cache[slot] = (digest, result)
+            encoded = _PAYLOAD_ADAPTER.dump_python(result, mode="json")
+            serialized = json.dumps({"digest": digest, "result": encoded}).encode(
+                "utf-8"
+            )
+            await self.backend.set(result_key, serialized, _IDEMPOTENCY_TTL_SECONDS)
             return result
         finally:
-            self.busy.remove(slot)
+            await self.backend.delete(lock_key)
 
 
 def _wrap[**P](

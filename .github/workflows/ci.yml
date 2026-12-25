@@ -18,7 +18,7 @@ jobs:
       - run: uv sync --project apps/core --locked
       - run: python infra/scripts/verify.py
       - run: bash infra/scripts/verify-services.sh
-  console:
+  gateway:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -27,7 +27,24 @@ jobs:
           node-version: 22
       - run: npm install -g pnpm@11.25.0
       - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @nexus/gateway typecheck
+      - run: pnpm --filter @nexus/gateway test
+  console:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: "apps/core/uv.lock"
+      - run: uv python install 3.13
+      - run: uv sync --project apps/core --locked
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm install -g pnpm@11.25.0
+      - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @nexus/console typecheck
       - run: pnpm --filter @nexus/console build
       - run: pnpm --filter @nexus/console exec playwright install --with-deps chromium
-      - run: pnpm --filter @nexus/console test
+      - run: bash infra/scripts/run-live-e2e.sh

@@ -57,7 +57,20 @@ async def check():
         assert await cache.get("sample") == b"hi"
         await asyncio.sleep(1.2)
         assert await cache.get("sample") is None
-        print("Redis TTL passed")
+
+        # Verify atomic SET NX EX lock semantics
+        assert await cache.set_if_absent("lock:test", b"1", 10) is True
+        assert await cache.set_if_absent("lock:test", b"1", 10) is False
+        await cache.delete("lock:test")
+        assert await cache.set_if_absent("lock:test", b"1", 10) is True
+
+        # Verify atomic Lua sliding-window rate limiter under concurrency
+        hits = await asyncio.gather(
+            *[cache.rate_limit_hit("rl:verify", limit=3, window_seconds=60) for _ in range(7)]
+        )
+        assert sum(1 for ok, _, _ in hits if ok) == 3
+        assert sum(1 for ok, _, _ in hits if not ok) == 4
+        print("Redis TTL, atomic SET NX locks, and Lua sliding-window rate limiter passed")
     finally:
         await cache.close()
 
@@ -66,7 +79,7 @@ asyncio.run(check())
 PY
 uv run --locked alembic upgrade head
 uv run --locked alembic check
-uv run --locked pytest -q --tb=no tests/test_auth.py tests/test_replay.py tests/test_catalog.py tests/test_profile.py tests/test_recovery.py tests/test_hub.py
+uv run --locked pytest -q --tb=no tests/test_auth.py tests/test_replay.py tests/test_catalog.py tests/test_profile.py tests/test_recovery.py tests/test_hub.py tests/test_redis_primitives.py tests/test_webhooks.py
 
 # Restore inside the disposable container only. No dump is written to the host.
 docker exec "$pg_id" createdb -U postgres nexus_restore

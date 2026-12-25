@@ -17,7 +17,7 @@ from ..auth.dependencies import require, store
 from ..auth.router import Result, response
 from ..middleware.idempotency import idempotent
 from ..storage.models import catalog_items as items
-from ..storage.models import now, webhook_deliveries, webhooks
+from .webhooks.outbox import enqueue_event
 
 router = APIRouter(prefix="/v1/catalog", tags=["Catalog"])
 Writer = Annotated[str, Depends(require("catalog:write"))]
@@ -208,24 +208,11 @@ async def patch(req: Request, ident: str, body: Changes, writer: Writer) -> Resu
             .one()
         )
         if row["status"] != "completed" and values["status"] == "completed":
-            event = "catalog.item.completed"
-            for hook in (
-                await conn.execute(
-                    select(webhooks).where(
-                        webhooks.c.is_active.is_(True), webhooks.c.deleted_at.is_(None)
-                    )
-                )
-            ).mappings():
-                if event in hook.events:
-                    await conn.execute(
-                        webhook_deliveries.insert().values(
-                            webhook_id=hook.id,
-                            event_type=event,
-                            payload={"id": ident},
-                            attempts=0,
-                            next_retry_at=now(),
-                        )
-                    )
+            await enqueue_event(
+                conn,
+                "catalog.item.completed",
+                {"id": ident, "title": values["title"], "domain": values["domain"]},
+            )
         return response(req, dict(updated))
 
 

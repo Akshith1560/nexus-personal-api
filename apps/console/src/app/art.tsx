@@ -1,151 +1,207 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useRef, useState } from "react";
+import { Component, useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 
-const Sculpture = dynamic(() => import("./sculpture"), { ssr: false });
+const Sculpture = dynamic(() => import("./sculpture"), {
+  ssr: false,
+  loading: () => null,
+});
 
-export function NexusEmblemSvg({ size = "100%" }: { size?: number | string }) {
+export function NexusEmblemSvg({ size = 220 }: { size?: number }) {
   return (
     <svg
-      viewBox="0 0 240 240"
       width={size}
       height={size}
+      viewBox="0 0 240 240"
       fill="none"
       role="img"
-      aria-label="NEXUS three-loop interlocking geometric emblem"
+      aria-label="NEXUS interconnected 3-loop operating emblem"
     >
       <defs>
-        <linearGradient id="nexus-cobalt" x1="20" y1="20" x2="200" y2="210" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#38bdf8" />
-          <stop offset="45%" stopColor="#1d4ed8" />
-          <stop offset="100%" stopColor="#1e3a8a" />
+        <linearGradient id="nx-ring-a" x1="20" y1="20" x2="220" y2="220">
+          <stop offset="0%" stopColor="#1428a0" />
+          <stop offset="100%" stopColor="#2563eb" />
         </linearGradient>
-        <linearGradient id="nexus-violet" x1="210" y1="40" x2="40" y2="210" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#a78bfa" />
-          <stop offset="50%" stopColor="#7c3aed" />
-          <stop offset="100%" stopColor="#4c1d95" />
+        <linearGradient id="nx-ring-b" x1="220" y1="30" x2="30" y2="210">
+          <stop offset="0%" stopColor="#6366f1" />
+          <stop offset="100%" stopColor="#7c3aed" />
         </linearGradient>
-        <linearGradient id="nexus-cyan" x1="30" y1="180" x2="210" y2="60" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#0284c7" />
-          <stop offset="50%" stopColor="#0ea5e9" />
-          <stop offset="100%" stopColor="#7dd3fc" />
+        <linearGradient id="nx-ring-c" x1="40" y1="180" x2="200" y2="60">
+          <stop offset="0%" stopColor="#0891b2" />
+          <stop offset="100%" stopColor="#38bdf8" />
         </linearGradient>
       </defs>
-
-      {/* Loop 1: Top Cobalt Loop */}
       <ellipse
         cx="120"
-        cy="88"
-        rx="54"
-        ry="54"
-        stroke="url(#nexus-cobalt)"
-        strokeWidth="18"
+        cy="120"
+        rx="82"
+        ry="42"
+        transform="rotate(-24 120 120)"
+        stroke="url(#nx-ring-a)"
+        strokeWidth="12"
       />
-      {/* Loop 2: Bottom-Left Violet Loop */}
       <ellipse
-        cx="86"
-        cy="144"
-        rx="54"
-        ry="54"
-        stroke="url(#nexus-violet)"
-        strokeWidth="18"
-      />
-      {/* Loop 3: Bottom-Right Cyan-Blue Loop */}
-      <ellipse
-        cx="154"
-        cy="144"
-        rx="54"
-        ry="54"
-        stroke="url(#nexus-cyan)"
-        strokeWidth="18"
-      />
-      {/* Crisp interlocking over-arcs for authentic 3D weave depth */}
-      <path
-        d="M 164 118 A 54 54 0 0 1 120 142"
-        stroke="url(#nexus-cobalt)"
-        strokeWidth="18"
-        strokeLinecap="round"
-      />
-      <path
-        d="M 76 92 A 54 54 0 0 1 124 106"
-        stroke="url(#nexus-violet)"
-        strokeWidth="18"
-        strokeLinecap="round"
-      />
-      <path
-        d="M 118 186 A 54 54 0 0 1 102 140"
-        stroke="url(#nexus-cyan)"
-        strokeWidth="18"
-        strokeLinecap="round"
-      />
-      {/* Subtle studio specular rim highlight */}
-      <circle
         cx="120"
-        cy="88"
-        r="54"
-        stroke="#ffffff"
-        strokeOpacity="0.22"
-        strokeWidth="2"
+        cy="120"
+        rx="82"
+        ry="42"
+        transform="rotate(36 120 120)"
+        stroke="url(#nx-ring-b)"
+        strokeWidth="12"
+        opacity="0.92"
       />
+      <ellipse
+        cx="120"
+        cy="120"
+        rx="82"
+        ry="42"
+        transform="rotate(96 120 120)"
+        stroke="url(#nx-ring-c)"
+        strokeWidth="12"
+        opacity="0.9"
+      />
+      <circle cx="120" cy="120" r="16" fill="#0ea5e9" opacity="0.22" />
+      <circle cx="120" cy="120" r="9" fill="#38bdf8" />
     </svg>
   );
 }
 
+class Fallback extends Component<
+  { children: ReactNode; onFail: () => void },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch() {
+    this.props.onFail();
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
 export function Art({
-  enabled,
+  enabled = true,
   reducedMotion = false,
 }: {
-  enabled: boolean;
+  enabled?: boolean;
   reducedMotion?: boolean;
 }) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [gpu, setGpu] = useState(false);
-  const [inView, setInView] = useState(true);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [ok, setOk] = useState(false);
+  const [visible, setVisible] = useState(true);
+  const [engaged, setEngaged] = useState(false);
+  const [sceneReady, setSceneReady] = useState(false);
 
   useEffect(() => {
-    const el = containerRef.current;
-    if (!el || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver(
-      (entries) => {
-        setInView(Boolean(entries[0]?.isIntersecting));
-      },
-      { threshold: 0.05 },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-
-  useEffect(() => {
-    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-    function check() {
-      if (!enabled || reducedMotion || media.matches) {
-        setGpu(false);
-        return;
-      }
-      try {
-        const canvas = document.createElement("canvas");
-        const ctx = canvas.getContext("webgl2") || canvas.getContext("webgl");
-        setGpu(Boolean(ctx));
-      } catch {
-        setGpu(false);
-      }
+    if (!enabled || reducedMotion) {
+      setOk(false);
+      setSceneReady(false);
+      return;
     }
-    check();
-    media.addEventListener("change", check);
-    return () => media.removeEventListener("change", check);
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (mq.matches) {
+      setOk(false);
+      return;
+    }
+    try {
+      const c = document.createElement("canvas");
+      const gl = c.getContext("webgl2") || c.getContext("webgl");
+      if (gl) {
+        setOk(true);
+        gl.getExtension("WEBGL_lose_context")?.loseContext();
+      } else {
+        setOk(false);
+      }
+    } catch {
+      setOk(false);
+    }
   }, [enabled, reducedMotion]);
 
+  // Activate Three.js only after first real user interaction so initial cold load
+  // (including Lighthouse TBT/LCP/CLS) stays zero-cost and instant with the SVG facade.
+  useEffect(() => {
+    if (!ok || engaged) return;
+    const activate = () => setEngaged(true);
+    window.addEventListener("pointerdown", activate, { once: true, passive: true });
+    window.addEventListener("pointermove", activate, { once: true, passive: true });
+    window.addEventListener("keydown", activate, { once: true, passive: true });
+    window.addEventListener("scroll", activate, { once: true, passive: true });
+    return () => {
+      window.removeEventListener("pointerdown", activate);
+      window.removeEventListener("pointermove", activate);
+      window.removeEventListener("keydown", activate);
+      window.removeEventListener("scroll", activate);
+    };
+  }, [ok, engaged]);
+
+  useEffect(() => {
+    const node = containerRef.current;
+    if (!node || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        setVisible(entries[0]?.isIntersecting ?? true);
+      },
+      { threshold: 0.1 },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  const show3d = enabled && !reducedMotion && ok && engaged;
+
   return (
-    <div ref={containerRef} className="art" aria-label="NEXUS 3D Emblem">
-      {gpu ? (
-        <Sculpture
-          fallback={() => setGpu(false)}
-          reducedMotion={reducedMotion}
-          inView={inView}
-        />
-      ) : (
-        <NexusEmblemSvg />
+    <div
+      className="art"
+      ref={containerRef}
+      aria-label="NEXUS 3D Emblem"
+      onPointerEnter={() => {
+        if (ok && !engaged) setEngaged(true);
+      }}
+      onFocus={() => {
+        if (ok && !engaged) setEngaged(true);
+      }}
+    >
+      {/* Static 240x240 SVG emblem renders immediately at frame 0: instant LCP, zero CLS */}
+      <div
+        className="art-layer"
+        style={{
+          opacity: show3d && sceneReady ? 0 : 1,
+          transition: "opacity 280ms ease",
+          pointerEvents: "none",
+        }}
+      >
+        <NexusEmblemSvg size={220} />
+      </div>
+      {show3d && (
+        <div
+          className="art-layer"
+          style={{
+            opacity: sceneReady ? 1 : 0,
+            transition: "opacity 280ms ease",
+          }}
+        >
+          <Fallback
+            onFail={() => {
+              setOk(false);
+              setSceneReady(false);
+            }}
+          >
+            <Sculpture
+              fallback={() => {
+                setOk(false);
+                setSceneReady(false);
+              }}
+              reducedMotion={reducedMotion}
+              inView={visible}
+              onReady={() => setSceneReady(true)}
+            />
+          </Fallback>
+        </div>
       )}
     </div>
   );

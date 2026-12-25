@@ -1,5 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap");
-
 :root,
 [data-theme="light"] {
   --bg: #f4f5f7;
@@ -13,12 +11,14 @@
   --action-blue: #1d4ed8;
   --accent: #0057b8;
   --accent-soft: #e8f1ff;
+  --active-bg: #1d4ed8;
+  --active-fg: #ffffff;
   --cta-bg: #0b0d12;
   --cta-fg: #ffffff;
   --cta-hover: #262a34;
   --ok: #047857;
   --ok-soft: #e6f6f0;
-  --warn: #b45309;
+  --warn: #92400e;
   --warn-soft: #fef3c7;
   --danger: #b91c1c;
   --danger-soft: #fee2e2;
@@ -39,9 +39,11 @@
   --muted: #a1a1aa;
   --line: #27272e;
   --brand-blue: #60a5fa;
-  --action-blue: #3b82f6;
+  --action-blue: #60a5fa;
   --accent: #60a5fa;
   --accent-soft: #172554;
+  --active-bg: #60a5fa;
+  --active-fg: #030712;
   --cta-bg: #ffffff;
   --cta-fg: #000000;
   --cta-hover: #e4e4e7;
@@ -65,6 +67,8 @@
   --action-blue: #ffff00;
   --accent: #ffff00;
   --accent-soft: #1f1f1f;
+  --active-bg: #ffff00;
+  --active-fg: #000000;
   --cta-bg: #ffffff;
   --cta-fg: #000000;
   --cta-hover: #e4e4e7;
@@ -77,28 +81,49 @@
 }
 
 [data-accent="violet"] {
-  --action-blue: #7c3aed;
+  --action-blue: #6d28d9;
   --accent: #6d28d9;
+  --active-bg: #6d28d9;
+  --active-fg: #ffffff;
 }
 [data-theme="dark"][data-accent="violet"] {
-  --action-blue: #a78bfa;
-  --accent: #a78bfa;
+  --action-blue: #c4b5fd;
+  --accent: #c4b5fd;
+  --active-bg: #c4b5fd;
+  --active-fg: #030712;
 }
 [data-accent="emerald"] {
-  --action-blue: #059669;
+  --action-blue: #047857;
   --accent: #047857;
+  --active-bg: #047857;
+  --active-fg: #ffffff;
 }
 [data-theme="dark"][data-accent="emerald"] {
   --action-blue: #34d399;
   --accent: #34d399;
+  --active-bg: #34d399;
+  --active-fg: #030712;
 }
 [data-accent="graphite"] {
-  --action-blue: #475569;
+  --action-blue: #334155;
   --accent: #334155;
+  --active-bg: #334155;
+  --active-fg: #ffffff;
 }
 [data-theme="dark"][data-accent="graphite"] {
-  --action-blue: #94a3b8;
+  --action-blue: #cbd5e1;
   --accent: #cbd5e1;
+  --active-bg: #cbd5e1;
+  --active-fg: #030712;
+}
+[data-theme="contrast"][data-accent="violet"],
+[data-theme="contrast"][data-accent="emerald"],
+[data-theme="contrast"][data-accent="graphite"],
+[data-theme="contrast"][data-accent="cobalt"] {
+  --action-blue: #ffff00;
+  --accent: #ffff00;
+  --active-bg: #ffff00;
+  --active-fg: #000000;
 }
 
 [data-density="compact"] {
@@ -119,7 +144,7 @@ body {
   padding: 0;
   background: var(--bg);
   color: var(--fg);
-  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 15px;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
@@ -132,7 +157,7 @@ h3,
 h4,
 .brand-text,
 .metric-val {
-  font-family: "Plus Jakarta Sans", "Inter", sans-serif;
+  font-family: var(--font-jakarta), var(--font-inter), sans-serif;
   letter-spacing: -0.025em;
   margin: 0;
 }
@@ -484,9 +509,18 @@ pre {
   min-height: 220px;
 }
 .art {
-  width: 100%;
-  max-width: 260px;
+  position: relative;
+  width: 240px;
   height: 240px;
+  flex-shrink: 0;
+  contain: layout size style;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.art-layer {
+  position: absolute;
+  inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -903,9 +937,9 @@ pre {
   text-align: left;
 }
 .quick-tile.active {
-  background: var(--action-blue);
-  color: #ffffff;
-  border-color: var(--action-blue);
+  background: var(--active-bg);
+  color: var(--active-fg);
+  border-color: var(--active-bg);
 }
 .quick-section {
   display: flex;
@@ -960,9 +994,9 @@ pre {
   cursor: pointer;
 }
 .chip.active {
-  background: var(--action-blue);
-  color: #ffffff;
-  border-color: var(--action-blue);
+  background: var(--active-bg);
+  color: var(--active-fg);
+  border-color: var(--active-bg);
 }
 
 .quick-footer {
@@ -1042,17 +1076,21 @@ pre {
   border-radius: 14px;
   background: var(--surface-subtle);
 }
-.heatmap {
+.heatmap,
+.heat {
   display: grid;
   grid-template-columns: repeat(15, minmax(0, 1fr));
   gap: 4px;
 }
-.cell {
+.cell,
+.heat span {
+  display: block;
   aspect-ratio: 1;
   border-radius: 4px;
   background: var(--line);
 }
-.cell[data-done="true"] {
+.cell[data-done="true"],
+.heat span[data-done="true"] {
   background: var(--ok);
 }
 

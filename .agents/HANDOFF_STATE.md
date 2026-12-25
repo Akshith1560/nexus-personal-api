@@ -1,7 +1,16 @@
-# NEXUS Handoff State (Updated 2026-12-25)
+# NEXUS Handoff State
 
-- **Active Branch**: `feat/live-one-ui-complete` (branched from `origin/docs/add-security-policy` `180221b`, containing `origin/main` `59270fa`, `origin/feat/samsung-ui-production-ready` `b21282a`, and `SECURITY.md`).
-- **Design System Invariant**: Samsung One UI-inspired original NEXUS identity (`DESIGN.md`).
-- **Live-First Status**: `NEXT_PUBLIC_DEMO_MODE` defaults to `"false"`. All 42 Next.js App Router routes built and verified with zero TypeScript errors.
-- **Backend Verification**: 77/77 pytest passed; `packages/contracts/openapi.json` synchronized.
-- **Next Immediate Step**: Apply the cumulative ZIP/patch locally on Windows PowerShell 5.1, push `feat/live-one-ui-complete` to GitHub, verify CI + Playwright screenshots, and configure `NEXT_PUBLIC_API_URL` on Vercel for live production connectivity.
+- **Active Branch**: `rc/phase8-live-one-ui-stabilization`
+- **Verified Base Commit**: `b06499ff126e1e8bb4fa547eb8581779907b31bf` (`hardening/live-one-ui-core-safety`)
+- **Reconciled Feature Commit**: `c773da8` (`feat/priority-2-3-webhooks-redis-gateway`)
+- **Stable Main**: `59270fa` (untouched)
+- **Last Verified Local Gates (2026-12-25)**:
+  - `python3 infra/scripts/verify.py`: **PASS** (`89 passed`, `94%` coverage, `0` ruff/mypy issues)
+  - `pnpm --filter @nexus/gateway typecheck && test`: **PASS** (`6/6 passed`)
+  - `pnpm --filter @nexus/console typecheck && build`: **PASS** (`42/42` routes compiled)
+  - Live SQLite Alembic + FastAPI smoke (`/health`, `/ready`, `POST /v1/hub/bookmarks`): **PASS**
+  - `bash -n infra/scripts/verify-services.sh infra/scripts/run-live-e2e.sh`: **PASS**
+- **Awaiting GitHub Actions CI Verification**:
+  - Playwright Chromium live-backend E2E (`infra/scripts/run-live-e2e.sh` in `Nexus checks`)
+  - Lighthouse CI (`performance >= 95`, `CLS <= 0.05` in `Lighthouse`)
+  - Docker Postgres + Redis (`infra/scripts/verify-services.sh` in `Nexus checks`)

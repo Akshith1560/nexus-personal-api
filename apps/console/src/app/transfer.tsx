@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
-import { base } from "../lib/env";
+import { useNexus } from "../lib/nexus-context";
+
 export function Transfer({
   secret,
   onImported,
@@ -8,12 +9,15 @@ export function Transfer({
   secret: string;
   onImported: () => void;
 }) {
+  const { apiBase } = useNexus();
   const [busy, wait] = useState(false);
   const [message, report] = useState("");
+
   async function run(format: "json" | "csv" | "import", file?: File) {
     report("");
     wait(true);
     try {
+      if (!apiBase) throw Error("Backend API URL is not configured.");
       const contents = file ? JSON.parse(await file.text()) : null;
       const body = contents?.data ?? contents;
       if (
@@ -24,7 +28,7 @@ export function Transfer({
       )
         return;
       const res = await fetch(
-        base + "/v1/hub/" + (file ? "import" : "export?format=" + format),
+        apiBase + "/v1/hub/" + (file ? "import" : "export?format=" + format),
         {
           method: file ? "POST" : "GET",
           headers: {
@@ -68,6 +72,7 @@ export function Transfer({
       wait(false);
     }
   }
+
   return (
     <article>
       <h2>Transfer Hub data</h2>

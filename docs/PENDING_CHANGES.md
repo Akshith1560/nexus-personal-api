@@ -1,6 +1,8 @@
-# Cumulative Pending Changes Manifest (2026-12-25)
+# NEXUS — Pending Changes & Next Verification Steps
 
-| Change ID | Base Commit | Target Branch | Scope | Verification | Status |
-| --- | --- | --- | --- | --- | --- |
-| CHG-2026-12-25-01 | `180221b` (`origin/docs/add-security-policy`) | `feat/live-one-ui-complete` | Live-first conversion, 42 Next.js App Router pages, K removal, 3D 3-loop emblem, One UI Quick Control Centre, `/v1/ai/providers`, `/v1/system/backup/status`, OpenAPI 3.1 sync, persistent docs | Backend 77/77 pytest PASS; Frontend typecheck PASS; Next.js build 42/42 PASS | READY FOR PUSH (packaged in ZIP + unified patch) |
-| CHG-NEXT-01 | After merge | Future branch | Priority 2/3: Transactional outbox webhooks with encrypted HMAC secrets, Hono edge gateway, durable Redis rate-limit/idempotency tests | Pending | QUEUED |
+## Ready on `rc/phase8-live-one-ui-stabilization`
+1. Push `rc/phase8-live-one-ui-stabilization` to GitHub and verify green CI on:
+   - `Nexus checks` (`core` + `verify-services.sh`, `gateway`, `console` + `run-live-e2e.sh`)
+   - `Lighthouse` (`performance >= 0.95`, `cumulative-layout-shift <= 0.05`, `accessibility >= 0.98`, `best-practices >= 0.95`, `seo >= 0.95`)
+2. Open PR from `rc/phase8-live-one-ui-stabilization` into `main` only after both CI workflows report PASS.
+3. Optional post-certification cleanup: remove unreferenced legacy `apps/console/src/app/hub.tsx` and `apps/console/src/app/ai.tsx` after CI confirms all App Router suites pass.

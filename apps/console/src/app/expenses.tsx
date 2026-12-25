@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
 import { Pencil, Trash2, Plus } from "lucide-react";
-import { base, demo } from "../lib/env";
+import { useNexus } from "../lib/nexus-context";
 
 type Expense = {
   id: string;
@@ -21,6 +21,7 @@ type Totals = {
 };
 type Summary = Record<string, Totals>;
 const today = () => new Date().toISOString().slice(0, 10);
+
 function digits(code: string) {
   return (
     new Intl.NumberFormat("en", {
@@ -29,6 +30,7 @@ function digits(code: string) {
     }).resolvedOptions().maximumFractionDigits ?? 2
   );
 }
+
 function money(code: string, value: number) {
   return new Intl.NumberFormat("en", {
     style: "currency",
@@ -36,33 +38,9 @@ function money(code: string, value: number) {
     currencyDisplay: "code",
   }).format(value / 10 ** digits(code));
 }
-function demoSummary(entries: Expense[], month: string) {
-  const result: Summary = {};
-  const date = new Date(month + "-01T00:00:00Z");
-  date.setUTCDate(0);
-  const prev = date.toISOString().slice(0, 7);
-  date.setUTCMonth(date.getUTCMonth() + 2, 0);
-  for (const e of entries) {
-    const key = e.spent_at.slice(0, 7);
-    if (key !== month && key !== prev) continue;
-    const t = (result[e.currency] ??= {
-      total_minor: 0,
-      previous_minor: 0,
-      delta_minor: 0,
-      categories: Object.create(null),
-      daily_average_minor: "0",
-    });
-    if (key === month) {
-      t.total_minor += e.amount_minor;
-      t.categories[e.category] =
-        (t.categories[e.category] ?? 0) + e.amount_minor;
-    } else t.previous_minor += e.amount_minor;
-    t.delta_minor = t.total_minor - t.previous_minor;
-    t.daily_average_minor = (t.total_minor / date.getUTCDate()).toFixed(2);
-  }
-  return result;
-}
+
 export function Expenses({ secret }: { secret: string }) {
+  const { apiBase } = useNexus();
   const [month, setMonth] = useState(today().slice(0, 7));
   const [rows, setRows] = useState<Expense[]>([]);
   const [summary, setSummary] = useState<Summary>({});
@@ -71,6 +49,7 @@ export function Expenses({ secret }: { secret: string }) {
   const [code, choose] = useState("USD");
   const [error, fail] = useState("");
   const [busy, wait] = useState(false);
+
   async function task(fn: () => Promise<void>) {
     fail("");
     wait(true);
@@ -82,8 +61,10 @@ export function Expenses({ secret }: { secret: string }) {
       wait(false);
     }
   }
+
   async function api(suffix: string, method = "GET", data?: object) {
-    const res = await fetch(base + "/v1/hub/expenses" + suffix, {
+    if (!apiBase) throw Error("Backend API URL is not configured.");
+    const res = await fetch(apiBase + "/v1/hub/expenses" + suffix, {
       method,
       cache: "no-store",
       redirect: "error",
@@ -98,6 +79,7 @@ export function Expenses({ secret }: { secret: string }) {
     if (!res.ok) throw Error(result.detail || "Unable to access expenses");
     return result;
   }
+
   async function load(next?: string) {
     const data = await api(
       "?limit=50&month=" +
@@ -109,18 +91,20 @@ export function Expenses({ secret }: { secret: string }) {
     setRows((old) => (next ? [...old, ...data.data] : data.data));
     more(data.meta.pagination.next_cursor);
   }
+
   useEffect(() => {
-    if (!demo) {
+    if (apiBase && secret) {
       setRows([]);
       setSummary({});
       more(null);
       void task(() => load());
     }
-  }, [month]);
-  const totals = demo ? demoSummary(rows, month) : summary;
+  }, [apiBase, secret, month]);
+
   const visible = rows.filter((x) => x.spent_at.startsWith(month));
+
   return (
-    <>
+    <div className="hub">
       <div className="row filters">
         <label>
           Month
@@ -149,7 +133,7 @@ export function Expenses({ secret }: { secret: string }) {
       {error && (
         <p role="alert">
           {error}{" "}
-          {!demo && <button onClick={() => task(() => load())}>Retry</button>}
+          <button onClick={() => task(() => load())}>Retry</button>
         </p>
       )}
       {busy && <p role="status">Updating expenses…</p>}
@@ -194,23 +178,14 @@ export function Expenses({ secret }: { secret: string }) {
                 : day + "T00:00:00Z",
             };
             void task(async () => {
-              if (demo)
-                setRows((old) =>
-                  editing.id
-                    ? old.map((x) =>
-                        x.id === editing.id ? { ...x, ...body } : x,
-                      )
-                    : [{ id: crypto.randomUUID(), ...body }, ...old],
-                );
-              else
-                await api(
-                  editing.id ? "/" + editing.id : "",
-                  editing.id ? "PATCH" : "POST",
-                  body,
-                );
+              await api(
+                editing.id ? "/" + editing.id : "",
+                editing.id ? "PATCH" : "POST",
+                body,
+              );
               edit(null);
               if (day.slice(0, 7) !== month) setMonth(day.slice(0, 7));
-              else if (!demo) await load();
+              else await load();
             });
           }}
         >
@@ -295,7 +270,7 @@ export function Expenses({ secret }: { secret: string }) {
           </div>
         </form>
       )}
-      {Object.entries(totals).map(([currency, t]) => (
+      {Object.entries(summary).map(([currency, t]) => (
         <article key={currency}>
           <h2>Monthly total · {currency}</h2>
           <strong>{money(currency, t.total_minor)}</strong>
@@ -337,12 +312,8 @@ export function Expenses({ secret }: { secret: string }) {
               onClick={() => {
                 if (confirm("Delete this expense?"))
                   void task(async () => {
-                    if (demo)
-                      setRows((old) => old.filter((e) => e.id !== x.id));
-                    else {
-                      await api("/" + x.id, "DELETE");
-                      await load();
-                    }
+                    await api("/" + x.id, "DELETE");
+                    await load();
                     if (editing?.id === x.id) edit(null);
                   });
               }}
@@ -357,6 +328,6 @@ export function Expenses({ secret }: { secret: string }) {
           Load more
         </button>
       )}
-    </>
+    </div>
   );
 }
