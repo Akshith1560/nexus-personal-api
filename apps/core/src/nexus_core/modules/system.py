@@ -48,9 +48,9 @@ async def _table_counts(req: Request) -> dict[str, int]:
 async def metrics(req: Request, _actor: Reader) -> Result:
     counts = await _table_counts(req)
     settings = req.app.state.settings
-    ai_configured = settings.ai_provider in {"openai", "ollama"} and bool(
-        settings.ai_api_key or settings.ai_base_url
-    )
+    ai_configured = (
+        settings.ai_provider == "openai" and bool(settings.ai_api_key)
+    ) or (settings.ai_provider == "ollama" and bool(settings.ai_base_url.strip()))
     return response(
         req,
         {

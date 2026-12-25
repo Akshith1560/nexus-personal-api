@@ -141,7 +141,7 @@ async def list_providers(req: Request, _actor: Executor) -> Result:
     settings = req.app.state.settings
     active = settings.ai_provider
     has_live_openai = active == "openai" and bool(settings.ai_api_key)
-    has_live_ollama = active == "ollama" and bool(settings.ai_base_url)
+    has_live_ollama = active == "ollama" and bool(settings.ai_base_url.strip())
     live_configured = has_live_openai or has_live_ollama
     return response(
         req,
@@ -166,9 +166,7 @@ async def list_providers(req: Request, _actor: Executor) -> Result:
                     "kind": "local",
                     "status": "configured" if has_live_ollama else "not_configured",
                     "capabilities": ["complete", "stream"],
-                    "models": (
-                        [settings.ai_default_model] if has_live_ollama else []
-                    ),
+                    "models": ([settings.ai_default_model] if has_live_ollama else []),
                     "note": "Set AI_PROVIDER=ollama and AI_BASE_URL=http://127.0.0.1:11434 for zero-cost local inference.",
                 },
                 {
@@ -177,9 +175,7 @@ async def list_providers(req: Request, _actor: Executor) -> Result:
                     "kind": "external",
                     "status": "configured" if has_live_openai else "not_configured",
                     "capabilities": ["complete", "stream", "structured_json"],
-                    "models": (
-                        [settings.ai_default_model] if has_live_openai else []
-                    ),
+                    "models": ([settings.ai_default_model] if has_live_openai else []),
                     "note": "Requires explicit AI_PROVIDER=openai and server-side AI_API_KEY within budget.",
                 },
             ],

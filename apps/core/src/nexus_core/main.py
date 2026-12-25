@@ -159,6 +159,8 @@ def create_app(settings: Settings) -> FastAPI:
                     content_length = int(raw_length)
                 except ValueError:
                     raise HTTPException(400, "Invalid Content-Length header.") from None
+                if content_length < 0:
+                    raise HTTPException(400, "Invalid Content-Length header.")
                 if content_length > settings.max_request_bytes:
                     raise HTTPException(413, "Request payload too large.")
             res = await next_handler(req)
