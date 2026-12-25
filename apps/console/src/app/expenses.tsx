@@ -81,14 +81,22 @@ export function Expenses({ secret }: { secret: string }) {
   }
 
   async function load(next?: string) {
-    const data = await api(
+    const query =
       "?limit=50&month=" +
-        month +
-        (next ? "&cursor=" + encodeURIComponent(next) : ""),
-    );
-    if (!next)
-      setSummary((await api("/summary?month=" + month)).data.currencies);
-    setRows((old) => (next ? [...old, ...data.data] : data.data));
+      month +
+      (next ? "&cursor=" + encodeURIComponent(next) : "");
+    if (!next) {
+      const [data, sum] = await Promise.all([
+        api(query),
+        api("/summary?month=" + month),
+      ]);
+      setSummary(sum.data.currencies);
+      setRows(data.data);
+      more(data.meta.pagination.next_cursor);
+      return;
+    }
+    const data = await api(query);
+    setRows((old) => [...old, ...data.data]);
     more(data.meta.pagination.next_cursor);
   }
 
@@ -271,7 +279,12 @@ export function Expenses({ secret }: { secret: string }) {
         </form>
       )}
       {Object.entries(summary).map(([currency, t]) => (
-        <article key={currency}>
+        <article
+          key={currency}
+          role="region"
+          aria-label={`Monthly summary for ${currency}`}
+          data-currency={currency}
+        >
           <h2>Monthly total · {currency}</h2>
           <strong>{money(currency, t.total_minor)}</strong>
           <p>

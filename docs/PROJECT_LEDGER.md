@@ -49,3 +49,16 @@
   - **Hono Gateway & Lighthouse Artifact Retention**: Expanded `apps/gateway/tests/gateway.test.ts` to `9/9 PASS` (`X-Request-ID` sanitization, mutation body forwarding, 401/403 passthrough, CORS preflight, config validation) and added SHA-pinned `actions/upload-artifact@043fb46...` (`v7.0.1`) to `.github/workflows/lighthouse.yml`.
 - **Verified Local Checks**: `verify.py` (`92 passed`, `94%` coverage, `0` ruff/mypy issues), Gateway (`typecheck` + `9/9 passed`), Console (`typecheck` + `42/42` routes built).
 - **Pending CI Verification**: Docker `verify-services.sh`, Playwright Chromium `run-live-e2e.sh`, Lighthouse CI + report artifact upload.
+
+## Phase 8.2 — Connectivity, Notes Editor & Expense Summary Hardening (2026-12-26)
+- **Branch**: `rc/phase8-live-one-ui-stabilization` (base `215478d1583d039c4b1199127ed5f229554b9bb1`; `main` untouched).
+- **Authoritative CI Reconciled**:
+  - Run #23 (`51825349890` / `51825349804`): `core` **PASS** (92/92 unit + 58/58 Postgres/Redis), `gateway` **PASS** (9/9), `Lighthouse` **PASS** (`1,821,683 bytes`), `console` **FAIL** (9 PASS, 6 FAIL).
+  - Run #24 (`51830284719` / `51830284700`): `core` **PASS**, `gateway` **PASS**, `Lighthouse` **PASS** (`1,995,353 bytes`), `console` **FAIL** (`playwright-failure-artifacts` `29,876 bytes` uploaded).
+- **Confirmed Code Improvements**:
+  - `nexus-context.tsx`: Added `refreshSeqRef` sequence guard against overlapping `/health` probe races.
+  - `settings/connectivity/page.tsx`: Synced `urlDraft`/`keyDraft`, explicit `id`/`htmlFor` associations, HTTP(S) URL validation, and `role="status"` feedback.
+  - `hub/notes/[id]/page.tsx`: Added loading state, dirty indicator + `beforeunload` warning, `Restore to editor` revision action, and explicit labels.
+  - `expenses.tsx`: Parallelized list + summary fetch via `Promise.all` and added semantic `role="region"` + `aria-label` + `data-currency` summary cards.
+  - `hub.spec.ts`: Added note-editor readiness wait, revision restoration test, and semantic currency summary assertions.
+- **Note on Log Access**: Unauthenticated GitHub API returns 403 for raw job logs; if Run #25 still fails, download `playwright-failure-artifacts` from the Actions UI and share the failing test names/trace summary.

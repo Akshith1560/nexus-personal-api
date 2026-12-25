@@ -436,11 +436,16 @@ for (const width of [320, 800, 1280]) {
 
     await page.getByRole("link", { name: new RegExp(noteTitle) }).click();
     await expect(page).toHaveURL(/\/hub\/notes\/.+/);
+    const editor = page.getByLabel("Markdown Content", { exact: true });
+    await expect(editor).toBeVisible({ timeout: 10000 });
 
-    await page.getByLabel("Markdown Content", { exact: true }).fill("Draft B");
+    await editor.fill("Draft B");
     await page.getByRole("button", { name: "Save Revision" }).click();
     await expect(page.locator("pre").first()).toContainText("Draft A");
-    await expect(page.getByLabel("Markdown Content", { exact: true })).toHaveValue("Draft B");
+    await expect(editor).toHaveValue("Draft B");
+    await page.getByRole("button", { name: "Restore to editor" }).first().click();
+    await expect(editor).toHaveValue("Draft A");
+    await expect(page.getByText("Unsaved changes")).toBeVisible();
 
     // Zero horizontal overflow
     expect(
@@ -505,12 +510,10 @@ test("Expenses keep currencies strictly separate (320px)", async ({ page }) => {
     await page.getByRole("button", { name: "Save expense", exact: true }).click();
   }
 
-  await expect(
-    page.locator(".hub strong").filter({ hasText: "USD" }).first(),
-  ).toHaveText(/USD\s+[\d,]+\.\d{2}/);
-  await expect(
-    page.locator(".hub strong").filter({ hasText: "JPY" }).first(),
-  ).toHaveText(/JPY\s+[\d,]+/);
+  const usdSummary = page.getByRole("region", { name: "Monthly summary for USD" });
+  const jpySummary = page.getByRole("region", { name: "Monthly summary for JPY" });
+  await expect(usdSummary.locator("strong")).toHaveText(/USD\s+[\d,]+\.\d{2}/);
+  await expect(jpySummary.locator("strong")).toHaveText(/JPY\s+[\d,]+/);
 
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),

@@ -6,6 +6,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { base as envBase, demo } from "./env";
@@ -122,6 +123,7 @@ export function NexusProvider({ children }: { children: React.ReactNode }) {
   const [apiKey, setApiKeyState] = useState<string>("");
   const [offline, setOffline] = useState<boolean>(false);
   const [busy, setBusy] = useState<boolean>(false);
+  const refreshSeqRef = useRef(0);
 
   const [connectionState, setConnectionState] = useState<ConnectionState>(
     envBase ? "connecting" : "unconfigured",
@@ -399,6 +401,7 @@ export function NexusProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
+    const seq = ++refreshSeqRef.current;
     setBusy(true);
     setConnectionState((prev) => (prev === "connected" ? prev : "connecting"));
     try {
@@ -406,6 +409,7 @@ export function NexusProvider({ children }: { children: React.ReactNode }) {
         apiFetch<{ status: string }>("/health"),
         apiFetch<{ status: string }>("/ready"),
       ]);
+      if (seq !== refreshSeqRef.current) return;
       const checkedAt = new Date().toISOString();
       if (!hRes.ok) {
         setConnectionState("disconnected");
@@ -431,6 +435,7 @@ export function NexusProvider({ children }: { children: React.ReactNode }) {
         apiFetch<{ state?: string; updated_at?: string }>("/v1/profile/status"),
         apiFetch<{ total?: number }>("/v1/catalog/stats"),
       ]);
+      if (seq !== refreshSeqRef.current) return;
       if (pRes.ok && pRes.data) {
         setPresence(pRes.data.state ?? "offline");
         setPresenceUpdatedAt(pRes.data.updated_at ?? null);
@@ -450,7 +455,9 @@ export function NexusProvider({ children }: { children: React.ReactNode }) {
         setMetrics(null);
       }
     } finally {
-      setBusy(false);
+      if (seq === refreshSeqRef.current) {
+        setBusy(false);
+      }
     }
   }, [apiBase, apiFetch, apiKey]);
 

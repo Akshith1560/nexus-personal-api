@@ -2,7 +2,7 @@
 
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { History, Save, Trash2 } from "lucide-react";
+import { History, RotateCcw, Save, Trash2 } from "lucide-react";
 import { useNexus } from "../../../../lib/nexus-context";
 import { AuthGate, PageHeader } from "../../../../components/StateViews";
 
@@ -27,14 +27,19 @@ export default function NoteDetailPage() {
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [revisions, setRevisions] = useState<Revision[]>([]);
+  const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [savedMsg, setSavedMsg] = useState("");
 
+  const isDirty = Boolean(
+    note && (title !== note.title || content !== note.content_md),
+  );
+
   async function load() {
     if (!id) return;
     setError("");
-    setBusy(true);
+    setLoading(true);
     try {
       const [nRes, rRes] = await Promise.all([
         apiFetch<NoteDetail>(`/v1/hub/notes/${id}`, { requireKey: true }),
@@ -49,13 +54,24 @@ export default function NoteDetailPage() {
       setContent(nRes.data.content_md);
       setRevisions(Array.isArray(rRes.data) ? rRes.data : []);
     } finally {
-      setBusy(false);
+      setLoading(false);
     }
   }
 
   useEffect(() => {
     if (apiKey && id) void load();
   }, [apiKey, id]);
+
+  // Warn before accidentally closing/reloading with unsaved Markdown edits.
+  useEffect(() => {
+    if (!isDirty) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [isDirty]);
 
   async function saveChanges(e: React.FormEvent) {
     e.preventDefault();
@@ -77,6 +93,13 @@ export default function NoteDetailPage() {
     } finally {
       setBusy(false);
     }
+  }
+
+  function restoreRevision(rev: Revision) {
+    setContent(rev.content_md);
+    setSavedMsg(
+      `Loaded Version ${rev.version} into the editor. Save Revision to commit it.`,
+    );
   }
 
   async function deleteNote() {
@@ -112,27 +135,57 @@ export default function NoteDetailPage() {
       />
 
       <AuthGate scopeHint="hub:read, hub:write">
+        {loading && !note && (
+          <p role="status" className="muted-copy">
+            Loading note…
+          </p>
+        )}
         {error && <p role="alert" className="inline-error">{error}</p>}
         {note && (
           <article className="focus-block">
             <form className="form-stack" onSubmit={(e) => void saveChanges(e)}>
-              <label>
-                Title
-                <input value={title} onChange={(e) => setTitle(e.target.value)} required />
-              </label>
-              <label>
-                Markdown Content
-                <textarea rows={10} value={content} onChange={(e) => setContent(e.target.value)} />
-              </label>
+              <label htmlFor="note-detail-title">Title</label>
+              <input
+                id="note-detail-title"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                required
+              />
+              <label htmlFor="note-detail-content">Markdown Content</label>
+              <textarea
+                id="note-detail-content"
+                rows={10}
+                value={content}
+                onChange={(e) => setContent(e.target.value)}
+              />
               <div className="row">
                 <button className="btn primary" type="submit" disabled={busy}>
                   <Save aria-hidden /> Save Revision
                 </button>
-                <button type="button" className="btn" disabled={busy} onClick={() => void deleteNote()}>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={busy}
+                  onClick={() => void deleteNote()}
+                >
                   <Trash2 aria-hidden /> Delete Note
                 </button>
-                {savedMsg && <span className="muted-copy">{savedMsg}</span>}
+                {isDirty && (
+                  <span role="status" className="muted-copy">
+                    Unsaved changes
+                  </span>
+                )}
+                {!isDirty && savedMsg && (
+                  <span role="status" className="muted-copy">
+                    {savedMsg}
+                  </span>
+                )}
               </div>
+              {isDirty && savedMsg && (
+                <p role="status" className="muted-copy">
+                  {savedMsg}
+                </p>
+              )}
             </form>
           </article>
         )}
@@ -146,7 +199,16 @@ export default function NoteDetailPage() {
           ) : (
             revisions.map((r) => (
               <div key={r.version} className="form-stack">
-                <strong>Version {r.version}</strong>
+                <div className="row">
+                  <strong>Version {r.version}</strong>
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => restoreRevision(r)}
+                  >
+                    <RotateCcw aria-hidden /> Restore to editor
+                  </button>
+                </div>
                 <pre>{r.content_md}</pre>
               </div>
             ))
