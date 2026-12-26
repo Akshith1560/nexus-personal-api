@@ -1,0 +1,24 @@
+name: Security
+on:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 4 * * 1"
+permissions:
+  contents: read
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv python install 3.13
+      - run: uv export --project apps/core --locked --no-dev --no-hashes -o /tmp/requirements.txt
+      - run: uvx --python 3.13 pip-audit -r /tmp/requirements.txt
+      - if: always()
+        run: uvx bandit -r apps/core/src -ll
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 22
+      - if: always()
+        run: npm install -g pnpm@11.25.0 && pnpm audit --audit-level high

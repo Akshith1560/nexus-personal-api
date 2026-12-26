@@ -1,0 +1,18 @@
+name: Optional maintenance tick
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 * * * *"
+permissions: {}
+jobs:
+  maintenance:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - name: Run only when both secrets exist
+        env:
+          URL: ${{ secrets.LIVE_API_URL }}
+          KEY: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [[ -z "$URL" || -z "$KEY" ]]; then exit 0; fi
+          curl --proto '=https' --max-time 90 -fsS -X POST -H "X-Cron-Secret: $KEY" "${URL%/}/v1/ai/cron/tick" >/dev/null

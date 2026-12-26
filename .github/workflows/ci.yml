@@ -12,6 +12,8 @@ jobs:
       - run: uv sync --project apps/core --locked
       - run: python infra/scripts/verify.py
       - run: bash infra/scripts/verify-services.sh
+      - run: make smoke
+      - run: docker build apps/core
   console:
     runs-on: ubuntu-latest
     steps:
@@ -21,6 +23,7 @@ jobs:
           node-version: 22
       - run: npm install -g pnpm@11.25.0
       - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @nexus/gateway typecheck && pnpm --filter @nexus/gateway test
       - run: pnpm --filter @nexus/console typecheck
       - run: pnpm --filter @nexus/console build
       - run: pnpm --filter @nexus/console exec playwright install --with-deps chromium

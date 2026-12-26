@@ -1,0 +1,9 @@
+*
+!package.json
+!pnpm-*.yaml
+!apps
+apps/core
+**/node_modules
+**/.next
+**/.env*
+**/test-results

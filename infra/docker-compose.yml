@@ -1,0 +1,46 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a random hex password}
+    volumes: [database:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 3s
+      retries: 15
+  redis:
+    image: redis:7-alpine
+  core:
+    build: ../apps/core
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    environment:
+      STORAGE_MODE: postgres
+      DATABASE_URL: postgresql+asyncpg://postgres:${POSTGRES_PASSWORD}@postgres/postgres
+      CACHE_MODE: redis
+      REDIS_URL: redis://redis:6379
+      CORS_ORIGINS: '["http://localhost:5173"]'
+      MASTER_API_KEY: ${MASTER_API_KEY:?Set a random master key}
+      JWT_SECRET: ${JWT_SECRET:?Set a random JWT secret}
+    ports: ["127.0.0.1:8000:8000"]
+  gateway:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.node
+      target: gateway
+    environment:
+      CORE_API_URL: http://core:8000
+    ports: ["127.0.0.1:8787:8787"]
+    depends_on: [core]
+  console:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.node
+      target: console
+    ports: ["127.0.0.1:5173:5173"]
+    depends_on: [gateway]
+volumes:
+  database:

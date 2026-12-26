@@ -1,0 +1,1072 @@
+{
+  "info": {
+    "name": "Nexus Personal API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8000"
+    },
+    {
+      "key": "apiKey",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "GET /",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/",
+        "description": "Discovery"
+      }
+    },
+    {
+      "name": "GET /health",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/health",
+        "description": "Health"
+      }
+    },
+    {
+      "name": "GET /ready",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/ready",
+        "description": "Ready"
+      }
+    },
+    {
+      "name": "POST /v1/ai/complete",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/ai/complete",
+        "description": "Complete",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"prompt\": \"Hello\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "POST /v1/ai/cron/tick",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/ai/cron/tick",
+        "description": "Tick",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "GET /v1/ai/prompts",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v1/ai/prompts",
+        "description": "List Prompts",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "POST /v1/ai/prompts",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/ai/prompts",
+        "description": "Create Prompt",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "DELETE /v1/ai/prompts/{slug}",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/v1/ai/prompts/{{slug}}",
+        "description": "Delete Prompt",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "GET /v1/ai/prompts/{slug}",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v1/ai/prompts/{{slug}}",
+        "description": "Get Prompt",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PATCH /v1/ai/prompts/{slug}",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/v1/ai/prompts/{{slug}}",
+        "description": "Update Prompt",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "GET /v1/ai/runs",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v1/ai/runs",
+        "description": "List Runs",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "POST /v1/ai/stream",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/ai/stream",
+        "description": "Stream",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"prompt\": \"Hello\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "GET /v1/ai/tools",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v1/ai/tools",
+        "description": "Manifest",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "POST /v1/ai/tools/invoke",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/ai/tools/invoke",
+        "description": "Invoke",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "GET /v1/ai/webhooks",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v1/ai/webhooks",
+        "description": "Index",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "POST /v1/ai/webhooks",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/ai/webhooks",
+        "description": "Register",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "POST /v1/ai/webhooks/inbound/{source}",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/ai/webhooks/inbound/{{source}}",
+        "description": "Inbound",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "DELETE /v1/ai/webhooks/{ident}",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/v1/ai/webhooks/{{ident}}",
+        "description": "Remove",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "GET /v1/auth/keys",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v1/auth/keys",
+        "description": "Listing",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "POST /v1/auth/keys",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/auth/keys",
+        "description": "Create",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "DELETE /v1/auth/keys/{ident}",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/v1/auth/keys/{{ident}}",
+        "description": "Remove",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "POST /v1/auth/refresh",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/auth/refresh",
+        "description": "Refresh",
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "POST /v1/auth/revoke",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/auth/revoke",
+        "description": "Revoke",
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "POST /v1/auth/token",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/auth/token",
+        "description": "Exchange",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "GET /v1/catalog",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v1/catalog",
+        "description": "Listing"
+      }
+    },
+    {
+      "name": "POST /v1/catalog",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/catalog",
+        "description": "Create",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "GET /v1/catalog/stats",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v1/catalog/stats",
+        "description": "Stats"
+      }
+    },
+    {
+      "name": "DELETE /v1/catalog/{ident}",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/v1/catalog/{{ident}}",
+        "description": "Remove",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "GET /v1/catalog/{ident}",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v1/catalog/{{ident}}",
+        "description": "Detail"
+      }
+    },
+    {
+      "name": "PATCH /v1/catalog/{ident}",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/v1/catalog/{{ident}}",
+        "description": "Patch",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "GET /v1/hub/bookmarks",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v1/hub/bookmarks",
+        "description": "List Bookmarks",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "POST /v1/hub/bookmarks",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/hub/bookmarks",
+        "description": "Add Bookmark",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "DELETE /v1/hub/bookmarks/{ident}",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/v1/hub/bookmarks/{{ident}}",
+        "description": "Delete Bookmark",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "GET /v1/hub/bookmarks/{ident}",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v1/hub/bookmarks/{{ident}}",
+        "description": "Get Bookmark",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PATCH /v1/hub/bookmarks/{ident}",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/v1/hub/bookmarks/{{ident}}",
+        "description": "Edit Bookmark",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "POST /v1/hub/bookmarks/{ident}/restore",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/hub/bookmarks/{{ident}}/restore",
+        "description": "Restore",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "GET /v1/hub/expenses",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v1/hub/expenses",
+        "description": "List Expenses",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "POST /v1/hub/expenses",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/hub/expenses",
+        "description": "Create",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "GET /v1/hub/expenses/summary",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v1/hub/expenses/summary",
+        "description": "Summary",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "DELETE /v1/hub/expenses/{ident}",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/v1/hub/expenses/{{ident}}",
+        "description": "Remove",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PATCH /v1/hub/expenses/{ident}",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/v1/hub/expenses/{{ident}}",
+        "description": "Patch",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "GET /v1/hub/export",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v1/hub/export",
+        "description": "Export",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "GET /v1/hub/habits",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v1/hub/habits",
+        "description": "List Habits",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "POST /v1/hub/habits",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/hub/habits",
+        "description": "Create",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "DELETE /v1/hub/habits/{ident}",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/v1/hub/habits/{{ident}}",
+        "description": "Delete",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PATCH /v1/hub/habits/{ident}",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/v1/hub/habits/{{ident}}",
+        "description": "Edit",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "POST /v1/hub/habits/{ident}/checkin",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/hub/habits/{{ident}}/checkin",
+        "description": "Checkin",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "GET /v1/hub/habits/{ident}/stats",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v1/hub/habits/{{ident}}/stats",
+        "description": "Stats",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "POST /v1/hub/import",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/hub/import",
+        "description": "Import Bundle",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "GET /v1/hub/notes",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v1/hub/notes",
+        "description": "List Notes",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "POST /v1/hub/notes",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/hub/notes",
+        "description": "Add Note",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "DELETE /v1/hub/notes/{ident}",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/v1/hub/notes/{{ident}}",
+        "description": "Delete Note",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "GET /v1/hub/notes/{ident}",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v1/hub/notes/{{ident}}",
+        "description": "Get Note",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PATCH /v1/hub/notes/{ident}",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/v1/hub/notes/{{ident}}",
+        "description": "Edit Note",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "GET /v1/hub/notes/{ident}/revisions",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v1/hub/notes/{{ident}}/revisions",
+        "description": "Revisions",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "GET /v1/profile",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v1/profile",
+        "description": "Profile"
+      }
+    },
+    {
+      "name": "PATCH /v1/profile",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/v1/profile",
+        "description": "Patch",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "GET /v1/profile/badge.svg",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v1/profile/badge.svg",
+        "description": "Badge"
+      }
+    },
+    {
+      "name": "GET /v1/profile/resume",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v1/profile/resume",
+        "description": "Resume"
+      }
+    },
+    {
+      "name": "GET /v1/profile/status",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v1/profile/status",
+        "description": "Status"
+      }
+    },
+    {
+      "name": "PUT /v1/profile/status",
+      "request": {
+        "method": "PUT",
+        "url": "{{baseUrl}}/v1/profile/status",
+        "description": "Update",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "GET /v1/system/audit",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v1/system/audit",
+        "description": "Audit History",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "GET /v1/system/audit-logs",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v1/system/audit-logs",
+        "description": "Logs",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "POST /v1/system/backup",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/system/backup",
+        "description": "Backup",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "GET /v1/system/metrics",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v1/system/metrics",
+        "description": "Metrics",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ]
+      }
+    }
+  ]
+}
