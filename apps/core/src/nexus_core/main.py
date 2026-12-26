@@ -25,7 +25,7 @@ from .config import Settings
 from .contract import NexusAPI
 from .middleware.idempotency import Replay
 from .modules import catalog, profile, system
-from .modules.ai import hooks, tools
+from .modules.ai import hooks, prompts, tools
 from .modules.ai import router as ai
 from .modules.hub.expenses import router as expenses_router
 from .modules.hub.habits import router as habits_router
@@ -68,7 +68,7 @@ def create_app(settings: Settings) -> FastAPI:
     windows: TTLCache[str, deque[float]] = TTLCache(10000, 60)
     app.state.settings = settings
     app.state.metrics = system.Metrics()
-    for module in (ai, tools, hooks, system):
+    for module in (ai, prompts, tools, hooks, system):
         app.include_router(module.router)
     app.include_router(router)
     app.include_router(profile.router)

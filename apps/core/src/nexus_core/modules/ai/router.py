@@ -1,196 +1,169 @@
 import asyncio
 import json
-import re
+import time
 from collections.abc import AsyncIterator
-from time import monotonic
-from typing import Annotated, Self
+from typing import Annotated, Any, Self
+from uuid import uuid4
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
-from pydantic import Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
 
 from ...auth.dependencies import require, store
 from ...auth.router import Result, response
 from ...middleware.idempotency import idempotent
-from ...storage.models import prompt_templates as prompts
-from ..hub.router import Filters, Strict, changes, found, listing
+from ...storage.models import ai_runs, audit_logs, now, prompt_templates
+from .prompts import SLUG_RE, render_template
+from .provider import CompletionResult, estimate_tokens
 from .providers import example, matches, tokens
 
 router = APIRouter(prefix="/v1/ai", tags=["AI"])
-Admin = Annotated[str, Depends(require("ai:admin"))]
-Exec = Annotated[str, Depends(require("ai:exec"))]
-Slug = Annotated[str, Field(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$", max_length=100)]
-Text = Annotated[str, Field(min_length=1, max_length=16000)]
-slot = re.compile(r"\{\{([a-zA-Z_][a-zA-Z0-9_]{0,63})\}\}")
+Executor = Annotated[str, Depends(require("ai:exec"))]
+AI_RATE_LIMIT_RPM = 20
 
 
-class EditPrompt(Strict):
-    name: Text | None = None
-    user_template: Text | None = None
-    system_prompt: str | None = Field(None, max_length=4000)
-    description: str | None = Field(None, max_length=1000)
-    temperature: float | None = Field(None, ge=0, le=1)
-
-
-class Prompt(EditPrompt):
-    slug: Slug
-    name: Text
-    user_template: Text
-    system_prompt: str = Field("", max_length=4000)
-    description: str = Field("", max_length=1000)
-    temperature: float = Field(0.5, ge=0, le=1)
-
-    def fields(self) -> Result:
-        text = self.user_template + "\n" + self.system_prompt
-        rest = slot.sub("", text)
-        if "{{" in rest or "}}" in rest:
-            raise HTTPException(422, "Malformed template variable")
-        return self.model_dump() | {
-            "variables": sorted(set(slot.findall(text))),
-            "default_model": "configured",
-        }
-
-
-class Completion(Strict):
-    prompt: Text | None = None
-    template_slug: Slug | None = None
-    variables: dict[str, Annotated[str, Field(max_length=4000)]] = Field(
-        default_factory=dict, max_length=64
+class CompletionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    prompt: str | None = Field(default=None, min_length=1, max_length=8000)
+    template_slug: str | None = Field(
+        default=None, min_length=2, max_length=80, pattern=SLUG_RE
     )
-    json_schema: Result | None = None
+    variables: dict[str, Annotated[str, Field(max_length=4000)]] = Field(
+        default_factory=dict
+    )
+    model: str | None = Field(default=None, min_length=1, max_length=80)
+    temperature: float | None = Field(default=None, ge=0.0, le=2.0)
+    json_schema: dict[str, Any] | None = None
 
     @model_validator(mode="after")
-    def valid(self) -> Self:
-        if bool(self.prompt) == bool(self.template_slug) or (
-            self.prompt and self.variables
-        ):
-            raise ValueError("Choose prompt or template")
-        if self.json_schema is not None:
-            try:
-                if len(json.dumps(self.json_schema)) > 4096:
-                    raise ValueError("Schema too large")
-                example(self.json_schema, "")
-            except (TypeError, AttributeError, KeyError, ValueError) as exc:
-                raise ValueError("Unsupported JSON schema") from exc
+    def require_single_source(self) -> Self:
+        has_prompt = self.prompt is not None
+        has_template = self.template_slug is not None
+        if has_prompt == has_template:
+            raise ValueError("Provide exactly one of prompt or template_slug.")
+        if has_prompt and self.variables:
+            raise ValueError("variables may only be supplied with template_slug.")
         return self
 
 
-@router.get("/prompts")
-async def index(
+async def _resolve_input(
+    req: Request, body: CompletionRequest
+) -> tuple[str, str, str, str | None]:
+    """Return (resolved_prompt, system_prompt, model, template_slug)."""
+    settings = req.app.state.settings
+    if body.json_schema is not None:
+        try:
+            example(body.json_schema, "")
+        except (ValueError, TypeError, KeyError, AttributeError) as exc:
+            raise HTTPException(422, "Unsupported output schema") from exc
+    configured = settings.ai_model if settings.ai_provider != "mock" else body.model
+    if body.template_slug is None:
+        assert body.prompt is not None
+        return body.prompt, "", configured or "nexus-mock-1", None
+
+    async with store(req).transaction() as conn:
+        tpl = (
+            await conn.execute(
+                select(prompt_templates).where(
+                    prompt_templates.c.slug == body.template_slug,
+                    prompt_templates.c.deleted_at.is_(None),
+                )
+            )
+        ).first()
+    if tpl is None:
+        raise HTTPException(404, "Prompt template not found.")
+    if body.temperature is None:
+        body.temperature = tpl.temperature
+    rendered = render_template(tpl.user_template, list(tpl.variables), body.variables)
+    if len(rendered) > 16000:
+        raise HTTPException(422, "Rendered prompt too long")
+    return rendered, tpl.system_prompt, configured or tpl.default_model, tpl.slug
+
+
+async def _record_run(
     req: Request,
-    reader: Admin,
-    limit: Annotated[int, Query(ge=1, le=100)] = 20,
-    cursor: Annotated[str | None, Query(max_length=128)] = None,
-) -> Result:
-    return await listing(req, prompts, Filters(limit=limit, cursor=cursor, q=""))
-
-
-@idempotent(router, "POST", "/prompts", status_code=201)
-async def create(req: Request, writer: Admin, body: Prompt) -> Result:
-    try:
-        return response(
-            req,
-            await store(req).create("prompt_templates", body.fields() | {"version": 1}),
-        )
-    except IntegrityError as exc:
-        raise HTTPException(409, "Slug in use") from exc
-
-
-@router.get("/prompts/{ident}")
-async def detail(req: Request, ident: str, reader: Admin) -> Result:
-    return response(req, found(await store(req).get("prompt_templates", ident)))
-
-
-@router.patch("/prompts/{ident}")
-async def update(req: Request, ident: str, writer: Admin, body: EditPrompt) -> Result:
-    current = found(await store(req).get("prompt_templates", ident))
-    data = Prompt.model_validate(
-        {k: current[k] for k in Prompt.model_fields} | changes(body)
-    )
+    *,
+    run_id: str,
+    actor: str,
+    template_slug: str | None,
+    provider: str,
+    model: str,
+    input_tokens: int,
+    output_tokens: int,
+    latency_ms: int,
+    status: str,
+) -> None:
+    """Persist redacted usage metrics and audit event without raw prompt/output text."""
+    stamp = now()
+    peer = req.client.host if req.client else "unknown"
     async with store(req).transaction() as conn:
-        row = (
-            (
-                await conn.execute(
-                    prompts.update()
-                    .where(
-                        prompts.c.id == ident,
-                        prompts.c.version == current["version"],
-                        prompts.c.deleted_at.is_(None),
-                    )
-                    .values(**data.fields(), version=current["version"] + 1)
-                    .returning(prompts)
-                )
+        await conn.execute(
+            ai_runs.insert().values(
+                id=run_id,
+                template_slug=template_slug,
+                provider=provider,
+                model=model,
+                input_tokens=input_tokens,
+                output_tokens=output_tokens,
+                latency_ms=latency_ms,
+                status=status,
+                created_at=stamp,
+                updated_at=stamp,
             )
-            .mappings()
-            .first()
         )
-        if not row:
-            raise HTTPException(409, "Concurrent prompt change")
-        return response(req, dict(row))
-
-
-@router.delete("/prompts/{ident}")
-async def remove(req: Request, ident: str, writer: Admin) -> Result:
-    if not await store(req).delete("prompt_templates", ident):
-        raise HTTPException(404, "Prompt not found")
-    return response(req, {"deleted": True})
-
-
-async def render(req: Request, body: Completion) -> tuple[str, str, float]:
-    if body.prompt:
-        return "", body.prompt, 0.5
-    async with store(req).transaction() as conn:
-        row = found(
-            (
-                await conn.execute(
-                    select(prompts).where(
-                        prompts.c.slug == body.template_slug,
-                        prompts.c.deleted_at.is_(None),
-                    )
-                )
+        await conn.execute(
+            audit_logs.insert().values(
+                id=str(uuid4()),
+                actor_type="api_key",
+                actor_id=actor,
+                action="ai.run",
+                resource_type="ai_run",
+                resource_id=run_id,
+                request_id=req.state.id,
+                ip_address=peer,
+                metadata={
+                    "provider": provider,
+                    "model": model,
+                    "template_slug": template_slug,
+                    "input_tokens": input_tokens,
+                    "output_tokens": output_tokens,
+                    "status": status,
+                },
+                created_at=stamp,
+                updated_at=stamp,
             )
-            .mappings()
-            .first()
         )
-    if set(body.variables) != set(row["variables"]):
-        raise HTTPException(422, "Variables must match the template exactly")
-
-    def fill(text: str) -> str:
-        if sum(len(body.variables[k]) for k in slot.findall(text)) + len(text) > 24000:
-            raise HTTPException(422, "Rendered prompt too long")
-        return slot.sub(lambda m: body.variables[m[1]], text)
-
-    return fill(row["system_prompt"]), fill(row["user_template"]), row["temperature"]
 
 
 async def generate(
-    req: Request, body: Completion, inputs: tuple[str, str, float]
+    req: Request, body: CompletionRequest, system: str, prompt: str
 ) -> AsyncIterator[str]:
-    settings = req.app.state.settings
-    started = monotonic()
     size = 0
-    status = "cancelled"
     parts = []
     try:
-        async for chunk in tokens(settings, *inputs, body.json_schema):
-            size += len(chunk)
+        async for part in tokens(
+            req.app.state.settings,
+            system,
+            prompt,
+            body.temperature if body.temperature is not None else 0.5,
+            body.json_schema,
+        ):
+            size += len(part)
             if size > 65536:
-                raise ValueError("Output too large")
-            if body.json_schema is not None:
-                parts.append(chunk)
+                raise ValueError()
+            if body.json_schema is None:
+                yield part
             else:
-                yield chunk
+                parts.append(part)
         if not size:
-            raise ValueError("Empty provider response")
+            raise ValueError()
         if body.json_schema is not None:
             text = "".join(parts)
             if not matches(json.loads(text), body.json_schema):
-                raise ValueError("Invalid output")
+                raise ValueError()
             yield text
-        status = "ok"
     except (
         httpx.HTTPError,
         TimeoutError,
@@ -200,34 +173,50 @@ async def generate(
         AttributeError,
         RecursionError,
     ) as exc:
-        status = "error"
         raise HTTPException(502, "Provider failed or returned invalid output") from exc
-    finally:
-        await asyncio.shield(
-            store(req).create(
-                "ai_runs",
-                {
-                    "provider": settings.ai_provider,
-                    "model": settings.ai_model or "mock",
-                    "template_slug": body.template_slug,
-                    "input_tokens": (len(inputs[0]) + len(inputs[1]) + 3) // 4,
-                    "output_tokens": (size + 3) // 4,
-                    "latency_ms": int((monotonic() - started) * 1000),
-                    "status": status,
-                },
-            )
-        )
 
 
 @idempotent(router, "POST", "/complete")
-async def complete(req: Request, writer: Exec, body: Completion) -> Result:
-    inputs = await render(req, body)
-    text = "".join([part async for part in generate(req, body, inputs)])
+async def complete(req: Request, body: CompletionRequest, writer: Executor) -> Result:
+    req.app.state.check_limit(req, f"ai:{writer}", AI_RATE_LIMIT_RPM)
+    prompt, system_prompt, model, slug = await _resolve_input(req, body)
+    started = time.perf_counter()
+    provider = req.app.state.settings.ai_provider
+    text = "".join([part async for part in generate(req, body, system_prompt, prompt)])
+    result = CompletionResult(
+        provider,
+        model,
+        json.loads(text) if body.json_schema is not None else text,
+        estimate_tokens(system_prompt + " " + prompt),
+        estimate_tokens(text),
+        max(1, int((time.perf_counter() - started) * 1000)),
+    )
+    run_id = str(uuid4())
+    await _record_run(
+        req,
+        run_id=run_id,
+        actor=writer,
+        template_slug=slug,
+        provider=result.provider,
+        model=result.model,
+        input_tokens=result.input_tokens,
+        output_tokens=result.output_tokens,
+        latency_ms=result.latency_ms,
+        status="completed",
+    )
     return response(
         req,
         {
-            "output": json.loads(text) if body.json_schema is not None else text,
-            "provider": req.app.state.settings.ai_provider,
+            "run_id": run_id,
+            "provider": result.provider,
+            "model": result.model,
+            "template_slug": slug,
+            "output": result.output,
+            "usage": {
+                "input_tokens": result.input_tokens,
+                "output_tokens": result.output_tokens,
+                "latency_ms": result.latency_ms,
+            },
         },
     )
 
@@ -235,20 +224,121 @@ async def complete(req: Request, writer: Exec, body: Completion) -> Result:
 @router.post(
     "/stream",
     response_class=StreamingResponse,
-    responses={200: {"content": {"text/event-stream": {"schema": {"type": "string"}}}}},
     openapi_extra={"x-idempotent": False},
+    responses={
+        200: {
+            "description": "Server-Sent Events token stream",
+            "content": {"text/event-stream": {"schema": {"type": "string"}}},
+        }
+    },
 )
-async def stream(req: Request, body: Completion, writer: Exec) -> StreamingResponse:
-    inputs = await render(req, body)
+async def stream(
+    req: Request, body: CompletionRequest, actor: Executor
+) -> StreamingResponse:
+    req.app.state.check_limit(req, f"ai:{actor}", AI_RATE_LIMIT_RPM)
+    prompt, system_prompt, model, slug = await _resolve_input(req, body)
+    run_id = str(uuid4())
+    input_tokens = estimate_tokens(f"{system_prompt}\n{prompt}".strip())
 
-    async def events() -> AsyncIterator[str]:
+    async def event_stream() -> AsyncIterator[str]:
+        started = time.perf_counter()
+        chunks: list[str] = []
+        status = "completed"
         try:
-            async for chunk in generate(req, body, inputs):
-                yield "event: token\ndata: " + json.dumps({"text": chunk}) + "\n\n"
-            yield "event: done\ndata: {}\n\n"
-        except HTTPException:
-            yield 'event: error\ndata: {"detail":"Generation failed"}\n\n'
+            async for token in generate(req, body, system_prompt, prompt):
+                if await req.is_disconnected():
+                    status = "cancelled"
+                    return
+                chunks.append(token)
+                yield f"event: token\ndata: {json.dumps({'token': token})}\n\n"
+            output_tokens = estimate_tokens("".join(chunks))
+            latency_ms = max(1, int((time.perf_counter() - started) * 1000))
+            await _record_run(
+                req,
+                run_id=run_id,
+                actor=actor,
+                template_slug=slug,
+                provider=req.app.state.settings.ai_provider,
+                model=model,
+                input_tokens=input_tokens,
+                output_tokens=output_tokens,
+                latency_ms=latency_ms,
+                status=status,
+            )
+            done_payload = {
+                "run_id": run_id,
+                "provider": req.app.state.settings.ai_provider,
+                "model": model,
+                "usage": {
+                    "input_tokens": input_tokens,
+                    "output_tokens": output_tokens,
+                    "latency_ms": latency_ms,
+                },
+            }
+            yield f"event: done\ndata: {json.dumps(done_payload)}\n\n"
+        except (asyncio.CancelledError, HTTPException) as exc:
+            latency_ms = max(1, int((time.perf_counter() - started) * 1000))
+            await _record_run(
+                req,
+                run_id=run_id,
+                actor=actor,
+                template_slug=slug,
+                provider=req.app.state.settings.ai_provider,
+                model=model,
+                input_tokens=input_tokens,
+                output_tokens=estimate_tokens("".join(chunks)) if chunks else 0,
+                latency_ms=latency_ms,
+                status="error" if isinstance(exc, HTTPException) else "cancelled",
+            )
+            if isinstance(exc, HTTPException):
+                yield 'event: error\ndata: {"detail":"Generation failed"}\n\n'
+                return
+            raise
 
     return StreamingResponse(
-        events(), media_type="text/event-stream", headers={"X-Accel-Buffering": "no"}
+        event_stream(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+    )
+
+
+@router.get("/runs")
+async def list_runs(
+    req: Request,
+    _actor: Executor,
+    limit: Annotated[int, Query(ge=1, le=100)] = 25,
+) -> Result:
+    async with store(req).transaction() as conn:
+        rows = (
+            await conn.execute(
+                select(ai_runs)
+                .where(ai_runs.c.deleted_at.is_(None))
+                .order_by(ai_runs.c.created_at.desc())
+                .limit(limit)
+            )
+        ).all()
+    items = [
+        {
+            "id": r.id,
+            "template_slug": r.template_slug,
+            "provider": r.provider,
+            "model": r.model,
+            "input_tokens": r.input_tokens,
+            "output_tokens": r.output_tokens,
+            "latency_ms": r.latency_ms,
+            "status": r.status,
+            "created_at": r.created_at.isoformat(),
+        }
+        for r in rows
+    ]
+    return response(
+        req,
+        {
+            "items": items,
+            "summary": {
+                "count": len(items),
+                "total_input_tokens": sum(r.input_tokens for r in rows),
+                "total_output_tokens": sum(r.output_tokens for r in rows),
+            },
+        },
     )

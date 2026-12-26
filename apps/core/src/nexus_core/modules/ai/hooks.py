@@ -25,7 +25,7 @@ from ...storage.models import webhooks as hooks
 from .. import profile
 from ..hub import router as hub
 from ..hub.enrich import public_socket
-from .router import Admin
+from .prompts import Admin
 
 router = APIRouter(prefix="/v1/ai", tags=["Automation"])
 type Event = Literal[

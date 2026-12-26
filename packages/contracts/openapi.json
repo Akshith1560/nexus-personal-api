@@ -376,23 +376,38 @@
         "title": "Checkin",
         "type": "object"
       },
-      "Completion": {
+      "CompletionRequest": {
         "additionalProperties": false,
         "properties": {
           "json_schema": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Result"
+                "additionalProperties": true,
+                "type": "object"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Json Schema"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
           },
           "prompt": {
             "anyOf": [
               {
-                "maxLength": 16000,
+                "maxLength": 8000,
                 "minLength": 1,
                 "type": "string"
               },
@@ -402,11 +417,25 @@
             ],
             "title": "Prompt"
           },
+          "temperature": {
+            "anyOf": [
+              {
+                "maximum": 2.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temperature"
+          },
           "template_slug": {
             "anyOf": [
               {
-                "maxLength": 100,
-                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                "maxLength": 80,
+                "minLength": 2,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
                 "type": "string"
               },
               {
@@ -420,12 +449,11 @@
               "maxLength": 4000,
               "type": "string"
             },
-            "maxProperties": 64,
             "title": "Variables",
             "type": "object"
           }
         },
-        "title": "Completion",
+        "title": "CompletionRequest",
         "type": "object"
       },
       "Domain": {
@@ -534,76 +562,6 @@
           }
         },
         "title": "EditExpense",
-        "type": "object"
-      },
-      "EditPrompt": {
-        "additionalProperties": false,
-        "properties": {
-          "description": {
-            "anyOf": [
-              {
-                "maxLength": 1000,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Description"
-          },
-          "name": {
-            "anyOf": [
-              {
-                "maxLength": 16000,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
-          },
-          "system_prompt": {
-            "anyOf": [
-              {
-                "maxLength": 4000,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "System Prompt"
-          },
-          "temperature": {
-            "anyOf": [
-              {
-                "maximum": 1.0,
-                "minimum": 0.0,
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Temperature"
-          },
-          "user_template": {
-            "anyOf": [
-              {
-                "maxLength": 16000,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "User Template"
-          }
-        },
-        "title": "EditPrompt",
         "type": "object"
       },
       "Envelope": {
@@ -1282,24 +1240,32 @@
         "title": "Profile",
         "type": "object"
       },
-      "Prompt": {
+      "PromptCreate": {
         "additionalProperties": false,
         "properties": {
+          "default_model": {
+            "default": "nexus-mock-1",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Default Model",
+            "type": "string"
+          },
           "description": {
             "default": "",
-            "maxLength": 1000,
+            "maxLength": 500,
             "title": "Description",
             "type": "string"
           },
           "name": {
-            "maxLength": 16000,
+            "maxLength": 120,
             "minLength": 1,
             "title": "Name",
             "type": "string"
           },
           "slug": {
-            "maxLength": 100,
-            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "maxLength": 80,
+            "minLength": 2,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
             "title": "Slug",
             "type": "string"
           },
@@ -1310,25 +1276,108 @@
             "type": "string"
           },
           "temperature": {
-            "default": 0.5,
-            "maximum": 1.0,
+            "default": 0.2,
+            "maximum": 2.0,
             "minimum": 0.0,
             "title": "Temperature",
             "type": "number"
           },
           "user_template": {
-            "maxLength": 16000,
+            "maxLength": 8000,
             "minLength": 1,
             "title": "User Template",
             "type": "string"
           }
         },
         "required": [
+          "slug",
           "name",
-          "user_template",
-          "slug"
+          "user_template"
         ],
-        "title": "Prompt",
+        "title": "PromptCreate",
+        "type": "object"
+      },
+      "PromptUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "default_model": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Model"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "system_prompt": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "System Prompt"
+          },
+          "temperature": {
+            "anyOf": [
+              {
+                "maximum": 2.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temperature"
+          },
+          "user_template": {
+            "anyOf": [
+              {
+                "maxLength": 8000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Template"
+          }
+        },
+        "title": "PromptUpdate",
         "type": "object"
       },
       "Refresh": {
@@ -2006,7 +2055,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Completion"
+                "$ref": "#/components/schemas/CompletionRequest"
               }
             }
           },
@@ -2190,38 +2239,7 @@
     },
     "/v1/ai/prompts": {
       "get": {
-        "operationId": "index_v1_ai_prompts_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 20,
-              "maximum": 100,
-              "minimum": 1,
-              "title": "Limit",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "cursor",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "maxLength": 128,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Cursor"
-            }
-          }
-        ],
+        "operationId": "list_prompts_v1_ai_prompts_get",
         "responses": {
           "200": {
             "content": {
@@ -2253,16 +2271,6 @@
             },
             "description": "Insufficient scope"
           },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Validation Error"
-          },
           "429": {
             "content": {
               "application/problem+json": {
@@ -2292,13 +2300,13 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Index",
+        "summary": "List Prompts",
         "tags": [
-          "AI"
+          "AI Prompts"
         ]
       },
       "post": {
-        "operationId": "create_v1_ai_prompts_post",
+        "operationId": "create_prompt_v1_ai_prompts_post",
         "parameters": [
           {
             "in": "header",
@@ -2315,7 +2323,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Prompt"
+                "$ref": "#/components/schemas/PromptCreate"
               }
             }
           },
@@ -2401,36 +2409,29 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Create",
+        "summary": "Create Prompt",
         "tags": [
-          "AI"
+          "AI Prompts"
         ],
         "x-idempotent": true
       }
     },
-    "/v1/ai/prompts/{ident}": {
+    "/v1/ai/prompts/{slug}": {
       "delete": {
-        "operationId": "remove_v1_ai_prompts__ident__delete",
+        "operationId": "delete_prompt_v1_ai_prompts__slug__delete",
         "parameters": [
           {
             "in": "path",
-            "name": "ident",
+            "name": "slug",
             "required": true,
             "schema": {
-              "title": "Ident",
+              "title": "Slug",
               "type": "string"
             }
           }
         ],
         "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Envelope"
-                }
-              }
-            },
+          "204": {
             "description": "Successful Response"
           },
           "401": {
@@ -2492,20 +2493,20 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Remove",
+        "summary": "Delete Prompt",
         "tags": [
-          "AI"
+          "AI Prompts"
         ]
       },
       "get": {
-        "operationId": "detail_v1_ai_prompts__ident__get",
+        "operationId": "get_prompt_v1_ai_prompts__slug__get",
         "parameters": [
           {
             "in": "path",
-            "name": "ident",
+            "name": "slug",
             "required": true,
             "schema": {
-              "title": "Ident",
+              "title": "Slug",
               "type": "string"
             }
           }
@@ -2580,20 +2581,20 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Detail",
+        "summary": "Get Prompt",
         "tags": [
-          "AI"
+          "AI Prompts"
         ]
       },
       "patch": {
-        "operationId": "update_v1_ai_prompts__ident__patch",
+        "operationId": "update_prompt_v1_ai_prompts__slug__patch",
         "parameters": [
           {
             "in": "path",
-            "name": "ident",
+            "name": "slug",
             "required": true,
             "schema": {
-              "title": "Ident",
+              "title": "Slug",
               "type": "string"
             }
           }
@@ -2602,7 +2603,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/EditPrompt"
+                "$ref": "#/components/schemas/PromptUpdate"
               }
             }
           },
@@ -2678,7 +2679,100 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Update",
+        "summary": "Update Prompt",
+        "tags": [
+          "AI Prompts"
+        ]
+      }
+    },
+    "/v1/ai/runs": {
+      "get": {
+        "operationId": "list_runs_v1_ai_runs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Invalid credentials"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Insufficient scope"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limit reached"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request failed"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Runs",
         "tags": [
           "AI"
         ]
@@ -2691,7 +2785,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Completion"
+                "$ref": "#/components/schemas/CompletionRequest"
               }
             }
           },
@@ -2706,7 +2800,7 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Server-Sent Events token stream"
           },
           "401": {
             "content": {
@@ -7594,6 +7688,131 @@
           "Profile"
         ],
         "x-idempotent": true
+      }
+    },
+    "/v1/system/audit": {
+      "get": {
+        "operationId": "audit_history_v1_system_audit_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Action"
+            }
+          },
+          {
+            "in": "query",
+            "name": "resource_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Resource Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Invalid credentials"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Insufficient scope"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Rate limit reached"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Request failed"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Audit History",
+        "tags": [
+          "System"
+        ]
       }
     },
     "/v1/system/audit-logs": {

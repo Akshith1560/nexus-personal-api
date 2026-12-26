@@ -11,7 +11,7 @@ from ...storage.models import catalog_items
 from .. import profile
 from ..hub import expenses, habits
 from ..hub.router import BookmarkFilters, Strict, list_bookmarks
-from .router import Exec
+from .prompts import Executor as Exec
 
 router = APIRouter(prefix="/v1/ai/tools", tags=["Tools"])
 

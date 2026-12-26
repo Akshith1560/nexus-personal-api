@@ -41,3 +41,7 @@ def test_response_types():
         in paths["/v1/profile/badge.svg"]["get"]["responses"]["200"]["content"]
     )
     assert "304" in paths["/v1/profile"]["get"]["responses"]
+    assert (
+        "text/event-stream"
+        in paths["/v1/ai/stream"]["post"]["responses"]["200"]["content"]
+    )

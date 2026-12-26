@@ -35,7 +35,9 @@ def example(schema: Data, prompt: str, depth: int = 0) -> Any:
             or not set(required) <= props.keys()
         ):
             raise ValueError("Invalid properties")
-        return {key: example(sub, prompt, depth + 1) for key, sub in props.items()}
+        return {
+            key: example(sub, "mock:" + key, depth + 1) for key, sub in props.items()
+        }
     if kind == "array":
         return [example(schema["items"], prompt, depth + 1)]
     return {
