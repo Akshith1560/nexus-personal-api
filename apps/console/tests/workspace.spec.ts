@@ -38,3 +38,14 @@ test("accessibility", async ({ page }) => {
       );
     }
 });
+
+test("inspect metrics and run a mock completion", async ({ page }) => {
+  await page.goto("/");
+  await page.getByText("View metrics").click();
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.locator("pre")).toContainText("p95_ms");
+  await page.getByLabel("Endpoint").selectOption("/v1/ai/complete");
+  await page.getByPlaceholder("Ask a question").fill("Hello");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.locator("pre")).toContainText("Mock response · Hello");
+});

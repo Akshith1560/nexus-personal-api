@@ -29,6 +29,10 @@ const paths = [
   "/v1/profile/status",
   "/v1/catalog",
   "/v1/catalog/stats",
+  "/v1/hub/bookmarks",
+  "/v1/system/metrics",
+  "/v1/ai/tools",
+  "/v1/ai/complete",
 ];
 const navigation = ["Overview", "Playground", "API keys", "Catalog", "Hub"];
 const icons = [LayoutGrid, Terminal, KeyRound, Layers, Bookmark];
@@ -58,6 +62,11 @@ export default function Home() {
   const [state, setState] = useState("offline"),
     [health, setHealth] = useState(demo ? "Simulated" : "Connecting"),
     [latency, setLatency] = useState("—");
+  const [prompt, setPrompt] = useState("");
+  const ai = "/v1/ai/complete";
+  useEffect(() => {
+    if (!demo) setSecret(sessionStorage.getItem("nexus.key") ?? "");
+  }, []);
   const [path, setPath] = useState(paths[0]),
     [output, setOutput] = useState(""),
     [error, fail] = useState(""),
@@ -83,7 +92,7 @@ export default function Home() {
       signal: AbortSignal.timeout(8000),
       cache: "no-store",
       headers: {
-        ...((secret && url.startsWith("/v1/auth")) ||
+        ...((secret && /^\/v1\/(auth|hub|system|ai)\//.test(url)) ||
         (secret && method !== "GET")
           ? { "X-API-Key": secret }
           : {}),
@@ -242,6 +251,15 @@ export default function Home() {
                 </h2>
                 <strong>{health}</strong>
                 <p>Response time · {latency}</p>
+                <button
+                  onClick={() => {
+                    setPath("/v1/system/metrics");
+                    setOutput("");
+                    select(1);
+                  }}
+                >
+                  View metrics
+                </button>
               </article>
               <article>
                 <h2>
@@ -272,7 +290,7 @@ export default function Home() {
             <h2 className="section">Quick requests</h2>
             {[paths[0], paths[2], paths[4]].map((url) => (
               <button className="list" key={url} onClick={() => play(url)}>
-                <b>GET</b>
+                <b>{path === ai ? "POST" : "GET"}</b>
                 <code>{url}</code>
                 <ChevronRight />
               </button>
@@ -287,8 +305,9 @@ export default function Home() {
             ) : tab === 1 ? (
               <article>
                 <div className="row">
-                  <b>GET</b>
+                  <b>{path === ai ? "POST" : "GET"}</b>
                   <select
+                    disabled={busy}
                     aria-label="Endpoint"
                     value={path}
                     onChange={(e) => {
@@ -302,15 +321,27 @@ export default function Home() {
                   </select>
                   <button
                     className="primary"
-                    disabled={busy}
+                    disabled={busy || (path === ai && !prompt.trim())}
                     onClick={() =>
                       run(async () =>
                         setOutput(
                           JSON.stringify(
                             {
                               data: demo
-                                ? sample[paths.indexOf(path)]
-                                : await request(path),
+                                ? path === ai
+                                  ? {
+                                      provider: "mock",
+                                      output: "Mock response · " + prompt,
+                                    }
+                                  : (sample[paths.indexOf(path)] ??
+                                    (path.endsWith("metrics")
+                                      ? { requests: 12, p95_ms: 34 }
+                                      : path.endsWith("tools")
+                                        ? ["search_bookmarks", "update_status"]
+                                        : [{ title: "Nexus docs" }]))
+                                : path === ai
+                                  ? await request(path, "POST", { prompt })
+                                  : await request(path),
                             },
                             null,
                             2,
@@ -323,6 +354,22 @@ export default function Home() {
                     Send
                   </button>
                 </div>
+                {path === ai && (
+                  <label>
+                    Prompt
+                    <input
+                      placeholder="Ask a question"
+                      maxLength={4000}
+                      value={prompt}
+                      onChange={(e) => setPrompt(e.target.value)}
+                    />
+                    <small>
+                      {demo
+                        ? "Simulated locally"
+                        : "Your configured provider will receive this prompt."}
+                    </small>
+                  </label>
+                )}
                 <pre aria-live="polite">
                   {output || "Send a request to see the response."}
                 </pre>
@@ -374,6 +421,8 @@ export default function Home() {
                       />
                       <select aria-label="Key permissions" name="permissions">
                         <option value="profile:write">Profile edits</option>
+                        <option value="ai:exec">Run prompts</option>
+                        <option value="system:read">Read metrics</option>
                         <option value="hub:read">Read Hub</option>
                         <option value="hub:read,hub:write">
                           Read and edit Hub
@@ -502,6 +551,9 @@ export default function Home() {
                   value={secret}
                   onChange={(e) => {
                     setSecret(e.target.value);
+                    sessionStorage.removeItem("nexus.key");
+                    setOutput("");
+                    setPrompt("");
                     setKeys([]);
                     setFresh("");
                   }}
@@ -509,9 +561,19 @@ export default function Home() {
               </label>
             )}
             <p>
+              {!demo && secret && (
+                <button
+                  onClick={() => {
+                    sessionStorage.setItem("nexus.key", secret);
+                    dialog.current?.close();
+                  }}
+                >
+                  Remember for this tab
+                </button>
+              )}
               {demo
                 ? "Demo changes reset on reload."
-                : "Credentials stay in this tab’s memory."}
+                : "Clear the key field to forget the saved key."}
             </p>
           </>
         ) : panel === "Live status" ? (
