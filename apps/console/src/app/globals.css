@@ -143,7 +143,7 @@ nav button {
   border: 1px solid transparent;
   background: transparent;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.095em;
   text-transform: uppercase;
@@ -303,7 +303,7 @@ main {
 .hero-eyebrow,
 main > small {
   color: #d5d9e1;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.15em;
   line-height: 2;
@@ -353,7 +353,7 @@ p {
   min-height: 50px;
   padding: 0 22px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
@@ -451,7 +451,7 @@ article > button:not(.primary) {
   border: 0;
   background: transparent;
   color: var(--fg);
-  font-size: 11px;
+  font-size: 12px;
   text-transform: uppercase;
 }
 article > button:not(.primary):hover {
@@ -487,7 +487,7 @@ article > button:not(.primary):hover {
   border-radius: 2px;
   background: transparent;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.1em;
   text-align: center;
 }
@@ -694,7 +694,7 @@ select {
 .footer-brand small {
   display: block;
   color: var(--muted);
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.11em;
 }
@@ -704,7 +704,7 @@ select {
   flex-wrap: wrap;
   gap: 10px 22px;
   color: var(--muted);
-  font-size: 9px;
+  font-size: 12px;
   letter-spacing: 0.1em;
 }
 .footer-meta span {
@@ -773,7 +773,7 @@ td {
 }
 th {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
@@ -839,7 +839,7 @@ th {
     flex: 0 0 auto;
     min-height: 42px;
     padding: 0 9px;
-    font-size: 9px;
+    font-size: 12px;
   }
   nav button svg {
     display: none;
@@ -872,7 +872,7 @@ th {
   }
   .hero-eyebrow {
     flex-wrap: wrap;
-    font-size: 9px;
+    font-size: 12px;
   }
   .hero h1 {
     margin: 18px 0 14px;
@@ -888,7 +888,7 @@ th {
   }
   .hero .row button {
     padding-inline: 15px;
-    font-size: 9px;
+    font-size: 12px;
   }
   .art {
     top: 0;
@@ -926,7 +926,7 @@ th {
   }
   .hub > .row:first-child button {
     padding-inline: 10px;
-    font-size: 11px;
+    font-size: 12px;
   }
   .heat {
     grid-template-columns: repeat(15, 1fr);
@@ -948,7 +948,7 @@ th {
   }
   nav button {
     padding-inline: 7px;
-    font-size: 8px;
+    font-size: 12px;
   }
   .hero {
     padding-inline: 18px;
@@ -963,7 +963,7 @@ th {
   .hero .row button {
     gap: 5px;
     padding-inline: 11px;
-    font-size: 8px;
+    font-size: 12px;
   }
   .hub > .row:first-child {
     flex-wrap: wrap;
