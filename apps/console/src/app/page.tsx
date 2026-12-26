@@ -219,10 +219,11 @@ export default function Home() {
         {tab === 0 ? (
           <>
             <section className="hero">
-              <div>
-                <small>
+              <div className="hero-copy">
+                <small className="hero-eyebrow">
                   <i />
                   {demo ? "Demo workspace" : "Live workspace"}
+                  <span> / PERSONAL INFRASTRUCTURE</span>
                 </small>
                 <h1>Personal API</h1>
                 <p>One place for your services, keys and collections.</p>
@@ -505,6 +506,20 @@ export default function Home() {
           </div>
         )}
       </main>
+      <footer className="site-footer">
+        <div className="footer-brand">
+          <Box aria-hidden="true" />
+          <span>Nexus</span>
+          <small>PERSONAL API · PRIVATE BY DESIGN</small>
+        </div>
+        <div className="footer-meta">
+          <span>
+            <i /> {demo ? "DEMO ENVIRONMENT" : "WORKSPACE CONSOLE"}
+          </span>
+          <span>BUILT FOR YOUR OWN ECOSYSTEM</span>
+          <span>© {new Date().getFullYear()} NEXUS</span>
+        </div>
+      </footer>
       <dialog
         onClose={() => setPanelOpen(false)}
         ref={dialog}
