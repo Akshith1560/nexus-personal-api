@@ -100,6 +100,6 @@ def idempotent(
                 }
             },
         )
-        return wrapped
+        return endpoint
 
     return register

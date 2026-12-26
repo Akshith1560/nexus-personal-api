@@ -24,7 +24,9 @@ from .cache.factory import cache
 from .config import Settings
 from .contract import NexusAPI
 from .middleware.idempotency import Replay
-from .modules import catalog, profile
+from .modules import catalog, profile, system
+from .modules.ai import hooks, tools
+from .modules.ai import router as ai
 from .modules.hub.expenses import router as expenses_router
 from .modules.hub.habits import router as habits_router
 from .modules.hub.router import router as hub_router
@@ -65,6 +67,9 @@ def create_app(settings: Settings) -> FastAPI:
     app = NexusAPI(title="Nexus Personal API", version="1.0.0", lifespan=lifespan)
     windows: TTLCache[str, deque[float]] = TTLCache(10000, 60)
     app.state.settings = settings
+    app.state.metrics = system.Metrics()
+    for module in (ai, tools, hooks, system):
+        app.include_router(module.router)
     app.include_router(router)
     app.include_router(profile.router)
     app.include_router(catalog.router)
@@ -127,6 +132,7 @@ def create_app(settings: Settings) -> FastAPI:
     async def protect(
         req: Request, next_handler: Callable[[Request], Awaitable[Response]]
     ) -> Response:
+        began = time.monotonic()
         supplied = req.headers.get("x-request-id", "")
         req.state.id = (
             supplied
@@ -137,17 +143,24 @@ def create_app(settings: Settings) -> FastAPI:
         auth = req.url.path.startswith("/v1/auth")
         try:
             check_limit(req, "ip:" + peer, settings.rate_limit_rpm)
+            if req.url.path.startswith("/v1/ai/"):
+                check_limit(req, "ai:" + peer, 20)
             res = await next_handler(req)
+            try:
+                await system.audit(req, res.status_code)
+            except Exception:  # noqa: BLE001 - never retry an already committed write
+                logging.getLogger(__name__).error("Audit failed %s", req.state.id)
         except HTTPException as exc:
             res = await http_error(req, exc)
         except Exception:  # noqa: BLE001 - redact exception payloads at the HTTP boundary
             logging.getLogger(__name__).error("Request failed %s", req.state.id)
             res = problem(req, 500, "Internal Server Error", "Request failed.")
+        app.state.metrics.observe(req, res.status_code, began)
         if getattr(req.state, "replayed", False):
             res.headers["X-Idempotent-Replay"] = "true"
         if auth or req.url.path in {"/ready", "/health"}:
             res.headers["Cache-Control"] = "no-store"
-        if req.url.path.startswith(("/v1/catalog", "/v1/hub")):
+        if req.url.path.startswith(("/v1/catalog", "/v1/hub", "/v1/ai", "/v1/system")):
             res.headers["Cache-Control"] = "private, no-store"
         res.headers.update(req.state.limits)
         res.headers["Strict-Transport-Security"] = "max-age=31536000"
@@ -170,7 +183,7 @@ def create_app(settings: Settings) -> FastAPI:
         )
         return res
 
-    def envelope(req: Request, data: dict[str, str]) -> dict[str, Any]:
+    def envelope(req: Request, data: dict[str, Any]) -> dict[str, Any]:
         return {
             "data": data,
             "meta": {
@@ -194,7 +207,14 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.get("/health")
     async def health(req: Request) -> dict[str, Any]:
-        return envelope(req, {"status": "ok"})
+        return envelope(
+            req,
+            {
+                "status": "ok",
+                "version": app.version,
+                "uptime_seconds": int(time.monotonic() - app.state.metrics.started),
+            },
+        )
 
     @app.get("/ready", responses={503: {"description": "Dependency unavailable"}})
     async def ready(req: Request) -> dict[str, Any]:
@@ -204,7 +224,15 @@ def create_app(settings: Settings) -> FastAPI:
                 await req.app.state.cache.get("ready")
         except Exception:  # noqa: BLE001 - fail closed for any dependency error
             raise HTTPException(503, "Dependency unavailable") from None
-        return envelope(req, {"status": "ok"})
+        return envelope(
+            req,
+            {
+                "status": "ok",
+                "storage_mode": settings.storage_mode,
+                "cache_mode": settings.cache_mode,
+                "ai_provider": settings.ai_provider,
+            },
+        )
 
     @app.get("/scalar", include_in_schema=False)
     async def scalar() -> Response:

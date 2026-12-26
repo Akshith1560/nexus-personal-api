@@ -13,6 +13,7 @@ from ..auth.dependencies import require, store
 from ..auth.router import Result, response
 from ..middleware.idempotency import idempotent
 from ..storage.models import metadata, now
+from .events import enqueue
 
 router = APIRouter(prefix="/v1/profile", tags=["Profile"])
 Writer = Annotated[str, Depends(require("profile:write"))]
@@ -52,6 +53,8 @@ async def save(
                 index_elements=["id"], set_=values | {"updated_at": now()}
             ).returning(table)
         )
+        if name == "live_status":
+            await enqueue(conn, "profile.status.updated", key)
         return dict(result.mappings().one())
 
 

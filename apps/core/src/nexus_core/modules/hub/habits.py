@@ -12,6 +12,7 @@ from ...auth.dependencies import store
 from ...auth.router import Result, response
 from ...middleware.idempotency import idempotent
 from ...storage.models import habit_logs, habits, now
+from ..events import enqueue
 from .router import Reader, Strict, Title, Writer, changes, found
 
 router = APIRouter(prefix="/v1/hub/habits", tags=["Personal Hub"])
@@ -145,6 +146,7 @@ async def checkin(req: Request, writer: Writer, ident: str, body: Checkin) -> Re
             set_={"count": body.count, "note": body.note, "updated_at": now()},
         )
         result = (await conn.execute(stmt.returning(habit_logs))).mappings().one()
+        await enqueue(conn, "hub.habit.checked_in", ident)
         return response(req, dict(result))
 
 

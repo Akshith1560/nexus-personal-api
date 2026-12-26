@@ -12,6 +12,7 @@ from ...auth.dependencies import require, store
 from ...auth.router import Result, response
 from ...middleware.idempotency import idempotent
 from ...storage.models import bookmarks, note_revisions, notes
+from ..events import enqueue
 from .enrich import enrich
 
 router = APIRouter(prefix="/v1/hub", tags=["Personal Hub"])
@@ -177,7 +178,18 @@ async def add_bookmark(
         values["title"] = values["title"] or meta.title.strip()
         values["description"] = values["description"] or meta.description
     values["title"] = values["title"] or body.url.host
-    return response(req, await store(req).create("bookmarks", values))
+    async with store(req).transaction() as conn:
+        row = (
+            (
+                await conn.execute(
+                    bookmarks.insert().values(**values).returning(bookmarks)
+                )
+            )
+            .mappings()
+            .one()
+        )
+        await enqueue(conn, "hub.bookmark.created", row.id)
+        return response(req, dict(row))
 
 
 @router.get("/bookmarks/{ident}")

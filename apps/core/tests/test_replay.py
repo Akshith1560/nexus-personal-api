@@ -109,6 +109,11 @@ def test_mutations_require_explicit_replay_policy(api):
     for path, operations in client.app.openapi()["paths"].items():
         for method in {"post", "put"} & operations.keys():
             operation = operations[method]
+            if path in {"/v1/ai/stream", "/v1/system/backup", "/v1/ai/webhooks"}:
+                assert operation.get("x-idempotent") is False and operation.get(
+                    "security"
+                )
+                continue
             if path.startswith("/v1/auth/"):
                 assert "x-idempotent" not in operation
             else:

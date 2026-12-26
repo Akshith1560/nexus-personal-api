@@ -58,6 +58,8 @@ class NexusAPI(FastAPI):
                     if code == "default" or code.startswith(("4", "5")):
                         details["content"] = problem
                     elif code in {"200", "201"}:
+                        if path == "/v1/ai/stream":
+                            continue
                         if path == "/v1/profile/badge.svg":
                             details["content"] = content("image/svg+xml", string)
                         elif path == "/v1/profile/resume":

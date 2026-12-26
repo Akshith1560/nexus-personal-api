@@ -30,6 +30,7 @@ def test_response_types():
                 if code in {"200", "201"} and path not in {
                     "/v1/profile/resume",
                     "/v1/profile/badge.svg",
+                    "/v1/ai/stream",
                 }:
                     assert (
                         details["content"]["application/json"]["schema"]["$ref"]

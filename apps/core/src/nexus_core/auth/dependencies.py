@@ -96,6 +96,7 @@ def require(scope: Scope) -> Callable[[Request], Awaitable[str]]:
             else:
                 raise denied()
             scopes = await active(conn, req, actor)
+        req.state.scopes = scopes
         req.state.actor = "master" if actor.startswith("master-") else actor
         if hasattr(req.state, "key_limit"):
             req.app.state.check_limit(req, actor, req.state.key_limit)
