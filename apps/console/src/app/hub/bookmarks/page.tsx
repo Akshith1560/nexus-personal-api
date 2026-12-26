@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Bookmark, Check, Plus, RefreshCw, Star, Trash2 } from "lucide-react";
 import { useNexus } from "../../../lib/nexus-context";
 import { AuthGate, PageHeader } from "../../../components/StateViews";
@@ -17,7 +17,8 @@ type BookmarkItem = {
 };
 
 export default function BookmarksPage() {
-  const { apiFetch, apiKey, refreshAll } = useNexus();
+  const { apiFetch, apiKey, refreshMetrics } = useNexus();
+  const loadSeqRef = useRef(0);
   const [items, setItems] = useState<BookmarkItem[]>([]);
   const [title, setTitle] = useState("");
   const [url, setUrl] = useState("");
@@ -29,19 +30,21 @@ export default function BookmarksPage() {
   const [error, setError] = useState("");
 
   async function load() {
+    const seq = ++loadSeqRef.current;
     setError("");
     setBusy(true);
     try {
       const res = await apiFetch<BookmarkItem[]>("/v1/hub/bookmarks?limit=100", {
         requireKey: true,
       });
+      if (seq !== loadSeqRef.current) return;
       if (!res.ok) {
         setError(res.error || "Failed to load bookmarks.");
         return;
       }
       setItems((Array.isArray(res.data) ? res.data : []).filter((b) => !b.deleted_at));
     } finally {
-      setBusy(false);
+      if (seq === loadSeqRef.current) setBusy(false);
     }
   }
 
@@ -54,7 +57,7 @@ export default function BookmarksPage() {
     setError("");
     setBusy(true);
     try {
-      const res = await apiFetch(
+      const res = await apiFetch<BookmarkItem>(
         `/v1/hub/bookmarks${enrich ? "?auto_enrich=true" : ""}`,
         {
           method: "POST",
@@ -71,12 +74,16 @@ export default function BookmarksPage() {
         setError(res.error || "Failed to save bookmark.");
         return;
       }
+      loadSeqRef.current++;
+      if (res.data) {
+        setItems((prev) => [res.data!, ...prev.filter((b) => b.id !== res.data!.id)]);
+      }
       setTitle("");
       setUrl("");
       setDescription("");
       setTags("");
       setEnrich(false);
-      await Promise.all([load(), refreshAll()]);
+      void refreshMetrics();
     } finally {
       setBusy(false);
     }
@@ -86,7 +93,7 @@ export default function BookmarksPage() {
     setError("");
     setBusy(true);
     try {
-      const res = await apiFetch(`/v1/hub/bookmarks/${id}`, {
+      const res = await apiFetch<BookmarkItem>(`/v1/hub/bookmarks/${id}`, {
         method: "PATCH",
         requireKey: true,
         body: patch,
@@ -95,7 +102,10 @@ export default function BookmarksPage() {
         setError(res.error || "Failed to update bookmark.");
         return;
       }
-      await load();
+      loadSeqRef.current++;
+      if (res.data) {
+        setItems((prev) => prev.map((b) => (b.id === id ? res.data! : b)));
+      }
     } finally {
       setBusy(false);
     }
@@ -113,7 +123,9 @@ export default function BookmarksPage() {
         setError(res.error || "Failed to delete bookmark.");
         return;
       }
-      await Promise.all([load(), refreshAll()]);
+      loadSeqRef.current++;
+      setItems((prev) => prev.filter((b) => b.id !== id));
+      void refreshMetrics();
     } finally {
       setBusy(false);
     }

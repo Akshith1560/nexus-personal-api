@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronRight, NotebookPen, Pin, Plus, RefreshCw } from "lucide-react";
 import { useNexus } from "../../../lib/nexus-context";
 import { AuthGate, PageHeader } from "../../../components/StateViews";
@@ -16,7 +16,8 @@ type NoteItem = {
 };
 
 export default function NotesPage() {
-  const { apiFetch, apiKey, refreshAll } = useNexus();
+  const { apiFetch, apiKey, refreshMetrics } = useNexus();
+  const loadSeqRef = useRef(0);
   const [notes, setNotes] = useState<NoteItem[]>([]);
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
@@ -51,7 +52,7 @@ export default function NotesPage() {
     setError("");
     setBusy(true);
     try {
-      const res = await apiFetch("/v1/hub/notes", {
+      const res = await apiFetch<NoteItem>("/v1/hub/notes", {
         method: "POST",
         requireKey: true,
         body: {
@@ -67,7 +68,9 @@ export default function NotesPage() {
       setTitle("");
       setContent("");
       setTags("");
-      await Promise.all([load(), refreshAll()]);
+      loadSeqRef.current++;
+      if (res.data) setNotes((prev) => [res.data!, ...prev.filter((n) => n.id !== res.data!.id)]);
+      void refreshMetrics();
     } finally {
       setBusy(false);
     }

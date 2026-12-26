@@ -5,7 +5,7 @@ import { AuthGate, PageHeader } from "../../../components/StateViews";
 import { Transfer } from "../../transfer";
 
 export default function TransferPage() {
-  const { apiKey, refreshAll } = useNexus();
+  const { apiKey, refreshMetrics } = useNexus();
   return (
     <div className="page-stack">
       <PageHeader
@@ -19,7 +19,7 @@ export default function TransferPage() {
         ]}
       />
       <AuthGate scopeHint="hub:read, hub:write">
-        <Transfer secret={apiKey} onImported={() => void refreshAll()} />
+        <Transfer secret={apiKey} onImported={() => void refreshMetrics()} />
       </AuthGate>
     </div>
   );

@@ -20,6 +20,10 @@ trap cleanup EXIT
 export STORAGE_MODE="sqlite"
 export DATABASE_URL="sqlite+aiosqlite:///${E2E_DB}"
 export CACHE_MODE="memory"
+export CACHE_NAMESPACE="nexus-e2e-$$"
+# Prevent concurrent loopback Playwright workers from exhausting the single-IP 120 rpm bucket.
+# Production default rate_limit_rpm=120 in config.py remains completely unchanged.
+export RATE_LIMIT_RPM="${NEXUS_E2E_RATE_LIMIT_RPM:-2000}"
 export AI_PROVIDER="mock"
 export MASTER_API_KEY="${E2E_KEY}"
 export CORS_ORIGINS='["http://127.0.0.1:3198","http://localhost:3198"]'

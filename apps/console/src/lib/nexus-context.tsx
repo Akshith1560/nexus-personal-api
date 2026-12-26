@@ -85,6 +85,7 @@ type NexusContextValue = {
   metrics: SystemMetrics | null;
   busy: boolean;
   refreshAll: () => Promise<void>;
+  refreshMetrics: () => Promise<void>;
   updatePresence: (nextState: string) => Promise<void>;
   apiFetch: <T = unknown>(
     path: string,
@@ -124,6 +125,7 @@ export function NexusProvider({ children }: { children: React.ReactNode }) {
   const [offline, setOffline] = useState<boolean>(false);
   const [busy, setBusy] = useState<boolean>(false);
   const refreshSeqRef = useRef(0);
+  const refreshAbortRef = useRef<AbortController | null>(null);
 
   const [connectionState, setConnectionState] = useState<ConnectionState>(
     envBase ? "connecting" : "unconfigured",
@@ -401,13 +403,16 @@ export function NexusProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
+    refreshAbortRef.current?.abort();
+    const controller = new AbortController();
+    refreshAbortRef.current = controller;
     const seq = ++refreshSeqRef.current;
     setBusy(true);
     setConnectionState((prev) => (prev === "connected" ? prev : "connecting"));
     try {
       const [hRes, rRes] = await Promise.all([
-        apiFetch<{ status: string }>("/health"),
-        apiFetch<{ status: string }>("/ready"),
+        apiFetch<{ status: string }>("/health", { signal: controller.signal }),
+        apiFetch<{ status: string }>("/ready", { signal: controller.signal }),
       ]);
       if (seq !== refreshSeqRef.current) return;
       const checkedAt = new Date().toISOString();
@@ -432,8 +437,12 @@ export function NexusProvider({ children }: { children: React.ReactNode }) {
       });
 
       const [pRes, cRes] = await Promise.all([
-        apiFetch<{ state?: string; updated_at?: string }>("/v1/profile/status"),
-        apiFetch<{ total?: number }>("/v1/catalog/stats"),
+        apiFetch<{ state?: string; updated_at?: string }>("/v1/profile/status", {
+          signal: controller.signal,
+        }),
+        apiFetch<{ total?: number }>("/v1/catalog/stats", {
+          signal: controller.signal,
+        }),
       ]);
       if (seq !== refreshSeqRef.current) return;
       if (pRes.ok && pRes.data) {
@@ -447,7 +456,9 @@ export function NexusProvider({ children }: { children: React.ReactNode }) {
       if (apiKey) {
         const mRes = await apiFetch<SystemMetrics>("/v1/system/metrics", {
           requireKey: true,
+          signal: controller.signal,
         });
+        if (seq !== refreshSeqRef.current) return;
         if (mRes.ok && mRes.data) {
           setMetrics(mRes.data);
         }
@@ -458,6 +469,19 @@ export function NexusProvider({ children }: { children: React.ReactNode }) {
       if (seq === refreshSeqRef.current) {
         setBusy(false);
       }
+    }
+  }, [apiBase, apiFetch, apiKey]);
+
+  const refreshMetrics = useCallback(async () => {
+    if (!apiBase || !apiKey) {
+      setMetrics(null);
+      return;
+    }
+    const mRes = await apiFetch<SystemMetrics>("/v1/system/metrics", {
+      requireKey: true,
+    });
+    if (mRes.ok && mRes.data) {
+      setMetrics(mRes.data);
     }
   }, [apiBase, apiFetch, apiKey]);
 
@@ -510,6 +534,7 @@ export function NexusProvider({ children }: { children: React.ReactNode }) {
       metrics,
       busy,
       refreshAll,
+      refreshMetrics,
       updatePresence,
       apiFetch,
       theme,
@@ -543,6 +568,7 @@ export function NexusProvider({ children }: { children: React.ReactNode }) {
       metrics,
       busy,
       refreshAll,
+      refreshMetrics,
       updatePresence,
       apiFetch,
       theme,

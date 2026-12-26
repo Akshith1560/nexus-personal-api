@@ -62,3 +62,16 @@
   - `expenses.tsx`: Parallelized list + summary fetch via `Promise.all` and added semantic `role="region"` + `aria-label` + `data-currency` summary cards.
   - `hub.spec.ts`: Added note-editor readiness wait, revision restoration test, and semantic currency summary assertions.
 - **Note on Log Access**: Unauthenticated GitHub API returns 403 for raw job logs; if Run #25 still fails, download `playwright-failure-artifacts` from the Actions UI and share the failing test names/trace summary.
+
+## Phase 8.3 — Systemic Loopback Rate-Limit Isolation & Async State Consistency (2026-12-26)
+- **Branch**: `rc/phase8-live-one-ui-stabilization` (base `62868cacf64d784ede59514159ced74e71e78525`; `main` untouched).
+- **Authoritative CI Reconciled**:
+  - Run #25 (`51831014009` / `51831014025`): `core` **PASS**, `gateway` **PASS**, `Lighthouse` **PASS** (`1,992,852 bytes`), `console` **FAIL** (Step 12 `run-live-e2e.sh`; `playwright-failure-artifacts` `25,897 bytes`, ID `17865912053`).
+- **Systemic Root Cause Identified**:
+  - `apps/core/src/nexus_core/main.py` enforces `settings.rate_limit_rpm` (`120 rpm` default) on ALL endpoints including `/health`, `/ready`, and Hub CRUD. Running 15 Playwright tests across 2 workers against a single `127.0.0.1:8010` server—compounded by 5-request `refreshAll()` calls after every Hub mutation—exhausted the loopback IP bucket and triggered cascading `HTTP 429` failures.
+- **Engineering Changes**:
+  - `infra/scripts/run-live-e2e.sh`: Added per-run `CACHE_NAMESPACE="nexus-e2e-$$"` and `RATE_LIMIT_RPM="${NEXUS_E2E_RATE_LIMIT_RPM:-2000}"` strictly for the isolated E2E loopback server (production `rate_limit_rpm=120` preserved).
+  - `apps/console/src/lib/nexus-context.tsx`: Added `refreshMetrics()` (1 `GET /v1/system/metrics` vs 5 requests) and `AbortController` (`refreshAbortRef`) to cancel overlapping `refreshAll()` probes alongside `refreshSeqRef`.
+  - `apps/console/src/app/hub/bookmarks/page.tsx`, `trash/page.tsx`, `notes/page.tsx`, `notes/[id]/page.tsx`, `transfer/page.tsx`, and `apps/console/src/app/expenses.tsx`: Added `loadSeqRef` stale-response guards, authoritative immediate server-response state updates on mutations, and replaced `refreshAll()` with `refreshMetrics()`.
+- **Verified Local Checks**: `bash -n infra/scripts/run-live-e2e.sh` (`PASS`), `pnpm --filter @nexus/console typecheck` (`0` errors), `pnpm --filter @nexus/console build` (`42/42` routes).
+- **Pending CI Verification**: Run #26 `Nexus checks` (`console` job / `run-live-e2e.sh`) and `Lighthouse`.

@@ -1,7 +1,7 @@
 "use client";
 
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { History, RotateCcw, Save, Trash2 } from "lucide-react";
 import { useNexus } from "../../../../lib/nexus-context";
 import { AuthGate, PageHeader } from "../../../../components/StateViews";
@@ -21,7 +21,8 @@ export default function NoteDetailPage() {
   const params = useParams();
   const router = useRouter();
   const id = String(params?.id || "");
-  const { apiFetch, apiKey, refreshAll } = useNexus();
+  const { apiFetch, apiKey, refreshMetrics } = useNexus();
+  const loadSeqRef = useRef(0);
 
   const [note, setNote] = useState<NoteDetail | null>(null);
   const [title, setTitle] = useState("");
@@ -38,6 +39,7 @@ export default function NoteDetailPage() {
 
   async function load() {
     if (!id) return;
+    const seq = ++loadSeqRef.current;
     setError("");
     setLoading(true);
     try {
@@ -45,6 +47,7 @@ export default function NoteDetailPage() {
         apiFetch<NoteDetail>(`/v1/hub/notes/${id}`, { requireKey: true }),
         apiFetch<Revision[]>(`/v1/hub/notes/${id}/revisions`, { requireKey: true }),
       ]);
+      if (seq !== loadSeqRef.current) return;
       if (!nRes.ok || !nRes.data) {
         setError(nRes.error || "Note not found.");
         return;
@@ -54,7 +57,7 @@ export default function NoteDetailPage() {
       setContent(nRes.data.content_md);
       setRevisions(Array.isArray(rRes.data) ? rRes.data : []);
     } finally {
-      setLoading(false);
+      if (seq === loadSeqRef.current) setLoading(false);
     }
   }
 
@@ -111,7 +114,7 @@ export default function NoteDetailPage() {
         requireKey: true,
       });
       if (res.ok) {
-        await refreshAll();
+        void refreshMetrics();
         router.push("/hub/notes");
       } else {
         setError(res.error || "Delete failed.");

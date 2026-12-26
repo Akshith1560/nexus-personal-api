@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Pencil, Trash2, Plus } from "lucide-react";
 import { useNexus } from "../lib/nexus-context";
 
@@ -49,6 +49,7 @@ export function Expenses({ secret }: { secret: string }) {
   const [code, choose] = useState("USD");
   const [error, fail] = useState("");
   const [busy, wait] = useState(false);
+  const loadSeqRef = useRef(0);
 
   async function task(fn: () => Promise<void>) {
     fail("");
@@ -81,6 +82,7 @@ export function Expenses({ secret }: { secret: string }) {
   }
 
   async function load(next?: string) {
+    const seq = ++loadSeqRef.current;
     const query =
       "?limit=50&month=" +
       month +
@@ -90,12 +92,14 @@ export function Expenses({ secret }: { secret: string }) {
         api(query),
         api("/summary?month=" + month),
       ]);
+      if (seq !== loadSeqRef.current) return;
       setSummary(sum.data.currencies);
       setRows(data.data);
       more(data.meta.pagination.next_cursor);
       return;
     }
     const data = await api(query);
+    if (seq !== loadSeqRef.current) return;
     setRows((old) => [...old, ...data.data]);
     more(data.meta.pagination.next_cursor);
   }

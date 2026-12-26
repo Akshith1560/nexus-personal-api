@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { RefreshCw, RotateCcw, Trash2 } from "lucide-react";
 import { useNexus } from "../../../lib/nexus-context";
 import { AuthGate, PageHeader } from "../../../components/StateViews";
@@ -13,12 +13,14 @@ type DeletedBookmark = {
 };
 
 export default function TrashPage() {
-  const { apiFetch, apiKey, refreshAll } = useNexus();
+  const { apiFetch, apiKey, refreshMetrics } = useNexus();
+  const loadSeqRef = useRef(0);
   const [items, setItems] = useState<DeletedBookmark[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   async function loadTrash() {
+    const seq = ++loadSeqRef.current;
     setError("");
     setBusy(true);
     try {
@@ -26,13 +28,14 @@ export default function TrashPage() {
         "/v1/hub/bookmarks?limit=100&include_deleted=true",
         { requireKey: true },
       );
+      if (seq !== loadSeqRef.current) return;
       if (!res.ok) {
         setError(res.error || "Failed to load deleted records.");
         return;
       }
       setItems((Array.isArray(res.data) ? res.data : []).filter((b) => Boolean(b.deleted_at)));
     } finally {
-      setBusy(false);
+      if (seq === loadSeqRef.current) setBusy(false);
     }
   }
 
@@ -52,7 +55,9 @@ export default function TrashPage() {
         setError(res.error || "Restore failed.");
         return;
       }
-      await Promise.all([loadTrash(), refreshAll()]);
+      loadSeqRef.current++;
+      setItems((prev) => prev.filter((item) => item.id !== id));
+      void refreshMetrics();
     } finally {
       setBusy(false);
     }
