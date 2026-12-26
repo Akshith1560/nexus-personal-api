@@ -1,5 +1,7 @@
 # Nexus execution order
 
+
+Checkpoint v0.3.0 implements product phases 7–10. Stage 5 still needs a full Compose rehearsal and an approved external rollout. See [handoff](../ANTIGRAVITY_HANDOFF.md).
 The orchestration stages below wrap the product phases in CODEX_PROMPT.md. Each row has a $0 incremental budget. Scores give user impact, architectural leverage and rollout risk on a 1–5 scale. Lower risk is better. Work top to bottom. Revert isolated commits or disable new features if a gate fails. Never downgrade a deployed database as a routine rollback.
 
 ## Now (V1.0)

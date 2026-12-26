@@ -13,7 +13,8 @@ jobs:
       - run: python infra/scripts/verify.py
       - run: bash infra/scripts/verify-services.sh
       - run: make smoke
-      - run: docker build apps/core
+      - run: docker build -t nexus-core apps/core
+      - run: docker run --rm nexus-core python -c "from nexus_core.main import app"
   console:
     runs-on: ubuntu-latest
     steps:

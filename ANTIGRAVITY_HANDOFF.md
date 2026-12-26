@@ -1,8 +1,8 @@
 # Nexus Personal API · Antigravity handoff
 
-**Checkpoint 2026-12-21 UTC · implementation 5a11647 · Personal Hub · handoff-v0.2.0**
+**Checkpoint 2026-12-26 UTC · implementation f20adde · phases 7–10 · handoff-v0.3.0**
 
-Use [the GitHub repository](https://github.com/Akshith1560/nexus-personal-api) as the source of truth. Clone main for ongoing work. The [release](https://github.com/Akshith1560/nexus-personal-api/releases/tag/handoff-v0.2.0) freezes this checkpoint. Public read access is sufficient for the initial checkout. GitHub write access is separate.
+Use [the GitHub repository](https://github.com/Akshith1560/nexus-personal-api) as the source of truth. Clone main for ongoing work. The [release](https://github.com/Akshith1560/nexus-personal-api/releases/tag/handoff-v0.3.0) freezes this checkpoint. Public read access is sufficient for the initial checkout. GitHub write access is separate.
 
 ## Start here
 
@@ -44,13 +44,18 @@ Dates follow the implementation commits in UTC. Use `git show --stat COMMIT` for
 | 2026-12-21 | 3cbe811 | Tested two concurrent refreshes, SQLite online recovery and PostgreSQL dump/restore. Pinned CI actions to Node 24-compatible revisions. |
 | 2026-12-21 | 3fa4474 | Added private bookmarks, optional metadata, notes and atomic revisions. The console includes Hub permission presets, search, trash and note history. |
 | 2026-12-21 | 5a11647 | Added daily and weekly habit targets and check-ins, streaks, 90-day heatmaps, ISO-currency monthly expenses, JSON/CSV exports and atomic JSON import. Reused existing tables. |
+| 2026-12-26 | cba5ef4, 77be8eb | Integrated the independent GitHub changes in 59270fa. Retained slug-based prompts, runs and audit queries. Added bounded structured output, opt-in adapters, tool invocation, webhook delivery, metrics and backup. |
+| 2026-12-26 | f556af9 | Added a Hono proxy for Node and Vercel. Core remains the credential and scope authority. |
+| 2026-12-26 | e132b16 | Extended the Next.js Playground with metrics, Hub and AI requests, key presets and optional per-tab storage. |
+| 2026-12-26 | f20adde | Added container definitions, Render configuration, checks, optional scheduled maintenance, live smoke probes and 65 Postman requests. |
+
+The first local image built but failed to import Core because the workspace used owner-only modes. The final Dockerfiles give service accounts ownership of copied application files. CI now imports the app as the container user. Local builds behind a custom certificate authority can pass --secret id=ca,src=/etc/ssl/certs/ca-certificates.crt to docker build.
 
 ## Current verification
 
-- Run `python infra/scripts/verify.py` for lint, formatting, strict type checks and core tests. This checkpoint passed 68 tests at 92% coverage.
-- Run `bash infra/scripts/verify-services.sh` for disposable PostgreSQL and Redis checks. The 48 overlapping cases passed. Restore matched 112 synthetic records across all 16 tables.
-- The production console build and nine browser tests passed. A separate local live-mode browser check exercised a temporary Hub key, reload and reconnection, revisions, habits and expense entry. JSON export included all six collections. Importing duplicates failed atomically. Importing one new expense changed the total from USD 12.05 to USD 24.10.
-- The generated OpenAPI contract now covers 46 operations across 30 paths. Keep the existing schema revision. No real account data or production cloud services were used.
+[GitHub checks](https://github.com/Akshith1560/nexus-personal-api/actions/runs/51922647579) passed on f20adde with 78 Core tests at 91% coverage, 48 overlapping PostgreSQL and Redis cases, 3 gateway tests and 10 console browser tests. The restore drill matched 16 tables and 163 synthetic records. The contract and Lighthouse workflows also passed. Smoke probes used a live local Core process for health, readiness, documentation, OpenAPI, badge, authenticated tool discovery and SSE. Provider adapters used simulated SSE responses.
+
+Run make lint, make test and make smoke from the root. For an installed system Chromium set CHROMIUM_PATH to its executable. Run bash infra/scripts/verify-services.sh separately with Docker. Compare the exact checkout SHA with GitHub Actions. See [architecture](ARCHITECTURE.md) and [security](SECURITY.md).
 
 ## Personal Hub implementation
 
@@ -68,13 +73,12 @@ The application is single-owner. Hub keys grant access to the same private colle
 
 ## Where to continue
 
-Read [architecture](.agents/ARCHITECTURE.md), [roadmap](.agents/ROADMAP_INFINITE.md), [original specification](CODEX_PROMPT.md) and [current API contract](packages/contracts/openapi.json). The orchestration roadmap's stage 1 is hardening. The next product milestone is phase 7, AI and system services. The original specification describes intended features, including ones still missing.
+Clone main or use the [verified checkpoint files](https://github.com/Akshith1560/nexus-personal-api/tree/handoff-packages/v0.3.0). In the package directory run `sha256sum -c SHA256SUMS` and `git clone nexus-personal-api.bundle nexus-personal-api`. Compare HEAD with COMMIT.txt.
 
-- Backend entry point is apps/core/src/nexus_core/main.py. Follow modules/catalog.py for scoped writes. Use middleware/idempotency.py for protected JSON POST and PUT. Replay and rate limiting remain per-process. The current schema head is 60652fff7a1c. Add a new migration for schema changes.
-- Console entry point is apps/console/src/app/page.tsx. Preserve demo/live separation, keyboard and touch access, high contrast, reduced motion and WebGL fallback. [Dashboard screenshot](agent-docs/console.png).
-- Hub bookmarks and notes are available in apps/core/src/nexus_core/modules/hub and apps/console/src/app/hub.tsx. AI routing, webhook delivery, system backup API, Hono gateway implementation and production deployment are pending. The restore drills only prove synthetic recovery. No public production URL is verified.
-- Stay within the free, no-card constraint. Do not publish data, change DNS or production secrets, run live migrations or enable paid services without approval. Keep credentials and personal context out of this public repo.
+1. Start Core, then run make gateway and make console separately. Set the live console URL to http://localhost:8787 for the gateway. Use a disposable scoped key. Verify an authenticated prompt and inspect /v1/ai/runs.
+2. Next test the entire five-service Compose stack on a fresh volume and exercise browser-to-gateway authorization with synthetic data. Extend provider failure and retry coverage. Measure recovery time before any external rollout.
+3. No production deployment, external provider requests or real webhook delivery were verified. Tokens are estimates, limits are process-local and the tool manifest requires a client transport. The security workflow runs separately on pull requests, weekly or manually.
 
 ## Prompt for the next Antigravity session
 
-> Open Akshith1560/nexus-personal-api, read ANTIGRAVITY_HANDOFF.md and .agents/HANDOFF_STATE.md, check git status and latest Actions, and preserve existing changes. Begin phase 7 on a new branch. Start with the credential-free mock provider, scoped completion and SSE streaming, prompt versions, redacted usage accounting and a console flow. Use the original specification for API paths. Test authentication failures, stream cancellation, validation and output handling. Keep external providers and real outbound delivery disabled unless approved and free. Regenerate the contract from apps/core with uv run --locked export_contract.py. Run core, disposable service and browser checks. Update the UTC handoff, preserve the v0.2.0 checkpoint and keep deployment disabled.
+Read this file and SECURITY.md. Check git status and GitHub Actions for the current SHA. Preserve concurrent work. Keep mock AI and disposable data as defaults. Start with the five-service integration test above and record commands, outcomes and limitations in this file. Keep secrets and personal data out of Git.

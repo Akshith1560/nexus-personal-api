@@ -23,3 +23,5 @@ bearer_token_env_var = "NEXUS_DOCS_MCP_TOKEN"
 ```
 
 No such endpoint is required by Nexus. Do not add credentials or personal connector inventories to git.
+
+2026-12-26 evidence includes GitHub Actions, local Chromium, Docker, Hono and simulated provider transports. External AI, live webhook delivery and provider hosting remain unverified.

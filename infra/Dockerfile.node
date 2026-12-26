@@ -1,9 +1,9 @@
 FROM node:22-slim AS base
 WORKDIR /workspace
 RUN npm install -g pnpm@11.25.0
-COPY package.json pnpm-*.yaml ./
-COPY apps/gateway/package.json apps/gateway/
-COPY apps/console/package.json apps/console/
+COPY --chown=node:node package.json pnpm-*.yaml ./
+COPY --chown=node:node apps/gateway/package.json apps/gateway/
+COPY --chown=node:node apps/console/package.json apps/console/
 RUN pnpm install --frozen-lockfile
 COPY --chown=node:node apps apps
 FROM base AS gateway

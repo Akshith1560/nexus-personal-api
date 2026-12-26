@@ -41,3 +41,7 @@ Added the Hub router and enrichment adapter to apps/core, Hub console view and p
 Added habits.py, expenses.py and transfer.py under apps/core/src/nexus_core/modules/hub. Wired the routers in main.py and adjusted shared listing in router.py. Updated pyproject.toml and uv.lock for ISO 4217, tests/test_hub.py and packages/contracts/openapi.json. Added habits.tsx, expenses.tsx and transfer.tsx in apps/console/src/app with Hub navigation, styles and browser tests.
 
 python infra/scripts/verify.py passed 68 cases at 92% coverage. bash infra/scripts/verify-services.sh passed 48 cases and restored 112 records. In apps/console, pnpm typecheck, pnpm build and CHROMIUM_PATH=/usr/bin/chromium pnpm test passed with nine browser cases. A separate in-memory browser run confirmed private data transfer, conflict handling and updated totals. README.md, ANTIGRAVITY_HANDOFF.md and .agents document the decisions and next work.
+
+## 2026-12-26 · v0.3.0
+
+Merged 59270fa with the AI and automation branch. Added Hono, console metrics and completions, Compose, hosting definitions, CI, smoke and Postman export. See [verification and commits](../ANTIGRAVITY_HANDOFF.md).

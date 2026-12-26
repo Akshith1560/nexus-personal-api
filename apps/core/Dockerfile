@@ -3,9 +3,9 @@ WORKDIR /app
 RUN --mount=type=secret,id=ca,target=/etc/ssl/certs/ca-certificates.crt pip install --no-cache-dir uv && useradd --create-home nexus
 COPY pyproject.toml uv.lock ./
 RUN --mount=type=secret,id=ca,target=/etc/ssl/certs/ca-certificates.crt SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt uv sync --locked --no-dev
-COPY src src
-COPY alembic alembic
-COPY alembic.ini .
+COPY --chown=nexus:nexus src src
+COPY --chown=nexus:nexus alembic alembic
+COPY --chown=nexus:nexus alembic.ini .
 ENV PATH="/app/.venv/bin:$PATH" PYTHONPATH=/app/src
 USER nexus
 EXPOSE 8000

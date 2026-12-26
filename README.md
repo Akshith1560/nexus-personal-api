@@ -1,7 +1,7 @@
 # Nexus Personal API
-[Start here in Antigravity](ANTIGRAVITY_HANDOFF.md) · [GitHub handoff packages](https://github.com/Akshith1560/nexus-personal-api/releases/tag/handoff-v0.2.0)
+[Start here in Antigravity](ANTIGRAVITY_HANDOFF.md) · [GitHub handoff packages](https://github.com/Akshith1560/nexus-personal-api/releases/tag/handoff-v0.3.0)
 
-Nexus brings a personal profile, notes, bookmarks, habits, spending and media collections under one API. The first release in development pairs a FastAPI core with a planned Hono gateway and React console.
+Nexus brings a personal profile, notes, bookmarks, habits, spending and media collections under one API. The first release in development pairs a FastAPI core with an optional Hono gateway and Next.js console.
 
 [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/Akshith1560/nexus-personal-api)
 
@@ -29,11 +29,11 @@ make migrate
 make dev
 ```
 
-For PostgreSQL use STORAGE_MODE=postgres and a postgresql+asyncpg:// URL with TLS enabled. Run migrations before startup. Persistent databases start empty. CACHE_MODE=redis requires REDIS_URL. Use rediss:// for hosted Redis. PostgreSQL and Redis integration testing is pending.
+For PostgreSQL use STORAGE_MODE=postgres and a postgresql+asyncpg:// URL with TLS enabled. Run migrations before startup. Persistent databases start empty. CACHE_MODE=redis requires REDIS_URL. Use rediss:// for hosted Redis. Run `bash infra/scripts/verify-services.sh` for isolated integration tests.
 
 ## Development status
 
-The core includes request IDs, structured request logging, problem details, security headers, authentication and process-local IP and key limits. Profile, catalog and Personal Hub are available. AI and gateway work remain pending. See [the build plan](CODEX_PROMPT.md).
+The core includes request IDs, structured request logging, problem details, security headers, authentication and process-local IP and key limits. Profile, catalog and Personal Hub are available. AI, automation, system services and the gateway are available. See [the build plan](CODEX_PROMPT.md).
 
 ## Authentication
 
@@ -82,7 +82,7 @@ pnpm test
 
 GET /v1/profile supports conditional requests via ETag. GET /v1/profile/resume returns a resume document. GET /v1/profile/status and /v1/profile/badge.svg expose current presence. PATCH /v1/profile and PUT /v1/profile/status require profile:write.
 
-GET /v1/catalog supports domain, status, min_rating, tag, q and cursor filters. GET /v1/catalog/stats includes only public items. Use catalog:write to create, edit and soft-delete items or read private ones. Completion events are queued for subscribed hooks. Delivery is pending.
+GET /v1/catalog supports domain, status, min_rating, tag, q and cursor filters. GET /v1/catalog/stats includes only public items. Use catalog:write to create, edit and soft-delete items or read private ones. Completion events are queued for subscribed hooks. Delivery requires an enabled worker and maintenance ticks.
 
 ### Portable core checks
 
@@ -115,3 +115,63 @@ In live mode, open **Hub → Transfer**. The JSON download contains non-deleted 
 To move records into an empty Hub, connect to the destination and choose **Import JSON**. The destination needs write permission. Existing IDs and note slugs are preserved. Conflicts cancel the entire transaction. This is an insert-only transfer. It does not replace existing data or include authentication, profile, catalog or system records.
 
 For API use, GET `/v1/hub/export?format=json` with read permission and POST just the returned `data` object to `/v1/hub/import` with write permission. Include an Idempotency-Key when retrying the same import. The console accepts either the raw bundle or the response envelope.
+
+## Integrated workspace
+
+```mermaid
+flowchart LR
+  Console[Next.js console] --> Gateway[Hono gateway]
+  Gateway --> Core[FastAPI Core]
+  Console --> Core
+  Core --> DB[(SQLite or PostgreSQL)]
+  Core --> Cache[(Memory or Redis)]
+  Tick[Maintenance tick] --> Core
+  Core -. opt in .-> External[AI providers and signed webhooks]
+```
+
+Run `make dev`, `make gateway` and `make console` in separate terminals. Core can run alone. The gateway listens on 8787. For the five-service stack, export MASTER_API_KEY and JWT_SECRET as above, then run
+
+```sh
+export POSTGRES_PASSWORD="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+docker compose -f infra/docker-compose.yml up --build
+```
+
+Open http://localhost:5173 and enter a key in Settings. Save the database password securely for future starts with the same volume. Use `docker compose -f infra/docker-compose.yml down` to stop without removing data. The console defaults to memory for credentials. Remember for this tab opts into sessionStorage. Clear the field to remove a saved key.
+
+### AI and operations
+
+With Core running and a suitable key exported as NEXUS_KEY, try
+
+```sh
+api=http://localhost:8000
+curl -fsS "$api/v1/ai/tools" -H "X-API-Key: $NEXUS_KEY"
+curl -fsSN "$api/v1/ai/stream" -H "X-API-Key: $NEXUS_KEY" -H 'Content-Type: application/json' -d '{"prompt":"Give me a study tip"}'
+curl -fsS "$api/v1/system/metrics" -H "X-API-Key: $NEXUS_KEY"
+```
+
+Use ai:exec for completions, streaming, tool discovery and run summaries. Invoke a tool with its declared name and arguments plus the corresponding domain scope. The manifest exposes tool definitions for agent clients. ai:admin manages templates and subscriptions. Use system:read for metrics and filtered audit history, admin:* for the backup and audit-logs endpoints. See /scalar for request schemas. Use `make export-postman` to regenerate the [collection](packages/contracts/nexus.postman_collection.json). Fill in path variables, request bodies and any special webhook headers before use.
+
+| Setting | Location and effect |
+|---|---|
+| STORAGE_MODE, DATABASE_URL | Core memory by default, sqlite or postgres for persistence |
+| CACHE_MODE, REDIS_URL | Core memory by default, redis for shared cache |
+| MASTER_API_KEY, JWT_SECRET | Separate server secrets of at least 32 characters |
+| RATE_LIMIT_RPM, CORS_ORIGINS | Core defaults to 120 and an empty origin list |
+| AI_PROVIDER | mock by default, openai, anthropic, gemini or openai_compatible |
+| ALLOW_EXTERNAL_AI, AI_MODEL, AI_API_KEY, AI_BASE_URL | External calls require explicit opt-in, key and model. Compatible providers require an HTTPS base |
+| WEBHOOK_SECRET, ALLOW_WEBHOOK_DELIVERY | Registration signing key and separate delivery switch |
+| INBOUND_SECRET, CRON_SECRET, BACKUP_SECRET | Independent inbound, maintenance and backup signing keys, each at least 32 characters |
+| CORE_API_URL | Gateway upstream origin, defaults to local Core |
+| NEXT_PUBLIC_DEMO_MODE, NEXT_PUBLIC_API_URL | Public console build settings, demo defaults to true |
+| LIVE_API_URL, CRON_SECRET | Optional GitHub Actions secrets for the hourly maintenance tick |
+
+### Hosting
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Akshith1560/nexus-personal-api)
+[![Deploy console with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FAkshith1560%2Fnexus-personal-api%2Ftree%2Fmain%2Fapps%2Fconsole)
+
+1. Review [security](SECURITY.md) and provider quotas. The [Render blueprint](infra/render.yaml) starts with disposable storage and mock AI. For persistent data configure PostgreSQL with TLS, for example Neon, and optionally Redis with TLS, for example Upstash. The Core image migrates PostgreSQL before serving. Run a single replica during migrations.
+2. Import apps/gateway as a separate Vercel project with CORE_API_URL pointing to the HTTPS Core origin. Deploy apps/console as Next.js with public settings pointing at the gateway or Core. Keep workspace files outside each project root available to the build.
+3. Allow only the final console origin in CORS_ORIGINS. Check /ready, /scalar and a scoped request. Keep automated delivery disabled until the receiving service verifies signatures.
+
+See [architecture](ARCHITECTURE.md) and [handoff](ANTIGRAVITY_HANDOFF.md) for checks and limits.
