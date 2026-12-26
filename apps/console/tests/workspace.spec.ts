@@ -23,6 +23,11 @@ for (const width of [320, 390, 1280]) {
     await expect(page.getByText("Portal")).toBeVisible();
   });
 }
+test("Nexus favicon is served", async ({ request }) => {
+  const response = await request.get("/favicon.ico");
+  expect(response.status()).toBe(200);
+  expect(response.headers()["content-type"]).toMatch(/icon/);
+});
 test("accessibility", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText(/12 ms/)).toBeVisible();
