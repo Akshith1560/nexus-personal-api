@@ -212,6 +212,7 @@ async def complete(req: Request, body: CompletionRequest, writer: Executor) -> R
             "model": result.model,
             "template_slug": slug,
             "output": result.output,
+            "is_mock": result.provider == "mock",
             "usage": {
                 "input_tokens": result.input_tokens,
                 "output_tokens": result.output_tokens,
@@ -269,6 +270,7 @@ async def stream(
                 "run_id": run_id,
                 "provider": req.app.state.settings.ai_provider,
                 "model": model,
+                "is_mock": req.app.state.settings.ai_provider == "mock",
                 "usage": {
                     "input_tokens": input_tokens,
                     "output_tokens": output_tokens,

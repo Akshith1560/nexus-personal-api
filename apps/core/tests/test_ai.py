@@ -217,3 +217,29 @@ def test_ai_auth_scopes_and_prompt_vault() -> None:
             ).status_code
             == 404
         )
+
+
+def test_mock_responses_carry_is_mock() -> None:
+    client, master = _make_client()
+    with client:
+        exec_key = _scoped_key(client, master, ["ai:exec"])
+        # Complete response carries is_mock: true for the mock provider.
+        comp = client.post(
+            "/v1/ai/complete",
+            headers={"X-API-Key": exec_key},
+            json={"prompt": "Hello"},
+        )
+        assert comp.status_code == 200
+        assert comp.json()["data"]["is_mock"] is True
+        assert comp.json()["data"]["provider"] == "mock"
+
+        # Stream done frame carries is_mock: true for the mock provider.
+        with client.stream(
+            "POST",
+            "/v1/ai/stream",
+            headers={"X-API-Key": exec_key},
+            json={"prompt": "Stream"},
+        ) as resp:
+            assert resp.status_code == 200
+            body = "".join(resp.iter_text())
+        assert '"is_mock": true' in body or '"is_mock":true' in body

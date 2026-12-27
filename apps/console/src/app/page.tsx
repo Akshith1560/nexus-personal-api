@@ -202,7 +202,7 @@ export default function Home() {
         </nav>
         <div className="tools">
           <button aria-label="Command menu" onClick={() => open("Jump to")}>
-            <Command /> K
+            <Command />
           </button>
           <button aria-label="Settings" onClick={() => open("Settings")}>
             <SlidersHorizontal />
@@ -333,6 +333,7 @@ export default function Home() {
                                   ? {
                                       provider: "mock",
                                       output: "Mock response · " + prompt,
+                                      is_mock: true,
                                     }
                                   : (sample[paths.indexOf(path)] ??
                                     (path.endsWith("metrics")
