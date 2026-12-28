@@ -6,7 +6,7 @@ services:
     branch: main
     rootDir: apps/core
     dockerfilePath: ./Dockerfile
-    healthCheckPath: /health
+    healthCheckPath: /ready
     autoDeployTrigger: commit
     envVars:
       - key: MASTER_API_KEY
@@ -15,5 +15,18 @@ services:
         generateValue: true
       - key: AI_PROVIDER
         value: mock
+      # Demo default uses in-memory SQLite. For persistent production deploys, set
+      # ENVIRONMENT=production, STORAGE_MODE=postgres, and explicit DATABASE_URL,
+      # JWT_SECRET, and CORS_ORIGINS in the Render dashboard.
       - key: STORAGE_MODE
         value: memory
+      - key: TRUSTED_PROXY_HOPS
+        value: "1"
+      - key: MAX_REQUEST_BYTES
+        value: "1048576"
+      - key: DB_POOL_SIZE
+        value: "5"
+      - key: DB_MAX_OVERFLOW
+        value: "10"
+      - key: DB_POOL_RECYCLE
+        value: "300"

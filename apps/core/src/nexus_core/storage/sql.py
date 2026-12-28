@@ -11,8 +11,22 @@ from .models import metadata, now
 
 
 class SQLStore:
-    def __init__(self, url: str) -> None:
-        self.engine = create_async_engine(url, pool_pre_ping=True, hide_parameters=True)
+    def __init__(
+        self,
+        url: str,
+        *,
+        pool_size: int = 5,
+        max_overflow: int = 10,
+        pool_recycle: int = 300,
+    ) -> None:
+        kwargs: dict[str, Any] = {"pool_pre_ping": True, "hide_parameters": True}
+        if not url.startswith("sqlite"):
+            kwargs.update(
+                pool_size=pool_size,
+                max_overflow=max_overflow,
+                pool_recycle=pool_recycle,
+            )
+        self.engine = create_async_engine(url, **kwargs)
         if self.engine.dialect.name == "sqlite":
 
             @event.listens_for(self.engine.sync_engine, "connect")
