@@ -15,7 +15,7 @@ migrate:
 smoke:
 	bash infra/scripts/smoke-test.sh
 export-postman:
-	python infra/scripts/export-postman.py
+	node --experimental-strip-types infra/scripts/export-postman.mts
 gateway:
 	pnpm --filter @nexus/gateway dev
 console:

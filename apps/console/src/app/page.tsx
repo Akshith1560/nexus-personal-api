@@ -1,4 +1,5 @@
 "use client";
+import DeviceProfile from "./DeviceProfile";
 import { useEffect, useRef, useState } from "react";
 import {
   Activity,
@@ -536,6 +537,7 @@ export default function Home() {
             <i /> {demo ? "DEMO ENVIRONMENT" : "WORKSPACE CONSOLE"}
           </span>
           <span>BUILT FOR YOUR OWN ECOSYSTEM</span>
+          <DeviceProfile />
           <span>© {new Date().getFullYear()} NEXUS</span>
         </div>
       </footer>
