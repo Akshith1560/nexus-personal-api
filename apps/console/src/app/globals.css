@@ -1324,3 +1324,8 @@ pre {
   from { opacity: .78; translate: 0 10px; }
   to { opacity: 1; translate: 0 0; }
 }
+
+.latency-strip { height: 30px; display: flex; gap: 4px; align-items: end; margin: 12px 0; border-bottom: 1px solid currentColor; }
+.latency-strip span { width: 6%; max-width: 18px; text-align: center; }
+.latency-strip span:empty { background: currentColor; }
+.latency-strip span:last-child { color: #3885ee; }

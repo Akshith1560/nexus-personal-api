@@ -62,6 +62,11 @@ export default function Home() {
   const [state, setState] = useState("offline"),
     [health, setHealth] = useState(demo ? "Simulated" : "Connecting"),
     [latency, setLatency] = useState("—");
+  const [samples, setSamples] = useState<(number | null)[]>([]);
+  function recordLatency(value: number | null) {
+    setSamples((prev) => [...prev.slice(-11), value]);
+    setLatency(value === null ? "—" : value + " ms");
+  }
   const [prompt, setPrompt] = useState("");
   const ai = "/v1/ai/complete";
   useEffect(() => {
@@ -118,17 +123,17 @@ export default function Home() {
   async function sync() {
     if (demo) {
       setHealth("Simulated");
-      setLatency("12 ms");
+      recordLatency(12);
       return;
     }
     const start = performance.now();
     try {
       await request("/health");
-      setLatency(Math.round(performance.now() - start) + " ms");
+      recordLatency(Math.round(performance.now() - start));
       setHealth("Operational");
     } catch (e) {
       setHealth("Unavailable");
-      setLatency("—");
+      recordLatency(null);
       throw e;
     }
     const [presence, catalog] = await Promise.all([
@@ -252,6 +257,19 @@ export default function Home() {
                 </h2>
                 <strong>{health}</strong>
                 <p>Response time · {latency}</p>
+                {samples.length > 0 && (
+                  <div className="latency-strip" role="img" aria-label={
+                    (demo ? "Simulated" : "Recent") + " checks, oldest first: " +
+                    samples.map((ms) => ms === null ? "unavailable" : ms + " ms").join(", ")
+                  }>
+                    {samples.map((ms, i) => (
+                      <span key={i} title={ms === null ? "Unavailable" : ms + " ms"}
+                        style={{ height: ms === null ? "100%" : 12 + Math.min(88, ms / 5) + "%" }}>
+                        {ms === null ? "×" : ""}
+                      </span>
+                    ))}
+                  </div>
+                )}
                 <button
                   onClick={() => {
                     setPath("/v1/system/metrics");
