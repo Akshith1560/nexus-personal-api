@@ -4,7 +4,14 @@
     "target": "ES2022",
     "module": "NodeNext",
     "outDir": "dist",
-    "skipLibCheck": true
+    "skipLibCheck": true,
+    "types": [
+      "node"
+    ]
   },
-  "include": ["src", "api", "gateway.test.ts"]
+  "include": [
+    "src",
+    "api",
+    "gateway.test.ts"
+  ]
 }
