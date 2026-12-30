@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>nexus-personal-api · Terminal Laser Telemetry</title>
+<link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+
+<header>
+  <div><small>nexus-personal-api // unique studio 05</small><h1>Terminal Laser Telemetry</h1></div>
+  <button id="burst-btn" type="button">Simulate Trace Burst</button>
+</header>
+<main>
+  <section class="box" aria-label="Request latency waterfall">
+    <h2>API Route Waterfall (click any row to inspect)</h2>
+    <div id="waterfall"></div>
+  </section>
+  <section class="box" aria-label="Token masker and payload inspector">
+    <h2>API Key Masker &amp; Rate-Limit Gauge</h2>
+    <div class="mask"><span id="tok-txt">nx_live_••••_••••_9f2a</span><button id="tok-btn" type="button">Reveal Demo</button></div>
+    <pre id="payload" role="status">// Select a route on the left to inspect its synthetic JSON response.</pre>
+    <div class="gauge"><svg width="90" height="90" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" fill="none" stroke="#133221" stroke-width="10"/><circle id="rl-arc" cx="50" cy="50" r="40" fill="none" stroke="#a3e635" stroke-width="10" stroke-dasharray="251.3" stroke-dashoffset="72" transform="rotate(-90 50 50)"/></svg><div><div style="font-size:24px;color:var(--lime)" id="rl-val">71 / 100</div><small>req / min window</small></div></div>
+  </section>
+</main>
+<footer>nexus-personal-api · Terminal Laser Telemetry (offline, zero real secrets, synthetic demo only)</footer>
+<script src="./app.js"></script>
+</body></html>
