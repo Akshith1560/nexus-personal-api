@@ -10,8 +10,8 @@
   const wf=document.getElementById('waterfall'),pl=document.getElementById('payload');
   const paint=(jit=0)=>{wf.innerHTML='';routes.forEach(([path,ms,body])=>{
     const m=Math.max(4,ms+Math.round((Math.random()-0.5)*jit));
-    const row=document.createElement('div');row.className='wf-row';row.tabIndex=0;
-    row.innerHTML=`<span>${path}</span><div class="bar-bg"><div class="bar-fill" style="width:${Math.min(100,m/1.6)}%"></div></div><span style="text-align:right">${m}ms</span>`;
+    const row=document.createElement('button');row.className='wf-row';row.type='button';
+    row.innerHTML=`<span>${path}</span><span class="bar-bg"><span class="bar-fill" style="width:${Math.min(100,m/1.6)}%"></span></span><span style="text-align:right">${m}ms</span>`;
     row.onclick=()=>{pl.textContent=JSON.stringify({route:path,latency_ms:m,demo_body:body},null,2);used=Math.min(100,used+1);document.getElementById('rl-val').textContent=`${used} / 100`;document.getElementById('rl-arc').setAttribute('stroke-dashoffset',String(251.3*(1-used/100)));};
     wf.appendChild(row);
   });};
