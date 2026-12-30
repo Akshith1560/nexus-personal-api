@@ -23,7 +23,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/three": "latest",
-    "typescript": "^5",
+    "typescript": "^7",
     "@playwright/test": "latest",
     "@axe-core/playwright": "latest",
     "tailwindcss": "^4",
