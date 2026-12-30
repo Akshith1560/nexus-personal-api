@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Nexus Personal API · 3D Domino OTP</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="viewport">
+    <section id="card" class="otp-card" aria-live="polite">
+      <div class="brand-mark" aria-hidden="true">NX<span class="spark">✦</span></div>
+      <h1 id="title" class="title">Enter the 6-digit code</h1>
+      <p id="subtitle" class="subtitle">Sent to <strong>+91 98</strong>••••<strong>821</strong></p>
+
+      <div id="scene" class="scene">
+        <!-- Silver crane post + wrecking ball -->
+        <div class="crane" aria-hidden="true">
+          <div class="crane-base"></div>
+          <div class="crane-post"></div>
+          <div class="crane-arm"></div>
+          <div id="pendulum" class="pendulum">
+            <div class="cord"></div>
+            <div class="ball"></div>
+          </div>
+        </div>
+
+        <!-- Track line under dominoes -->
+        <div id="track" class="track" aria-hidden="true"></div>
+
+        <!-- 6 isometric domino tiles -->
+        <div id="dominoRow" class="domino-row" role="group" aria-label="6-digit verification code"></div>
+
+        <!-- Verified pill morph target -->
+        <button id="verifiedPill" class="verified-pill" type="button" hidden>
+          <span class="v-check">✓</span>
+          <span>Verified</span>
+          <span class="v-arrow" aria-hidden="true">→</span>
+        </button>
+      </div>
+
+      <footer id="cardFooter" class="card-footer">
+        <button id="wrongBtn" class="link-btn" type="button">Try 482 961</button>
+        <span class="sep">•</span>
+        <button id="pasteBtn" class="link-btn paste" type="button">📋 Paste code</button>
+        <span class="sep">•</span>
+        <span id="timer" class="timer">Resend in 0:30</span>
+      </footer>
+
+      <button id="replayBtn" class="replay-btn" type="button" hidden>Replay animation</button>
+    </section>
+    <p class="hint-note">Click <strong>Try 482 961</strong> (wrong-code tilt) then <strong>Paste code</strong> (482 916 domino chain → Verified).</p>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
