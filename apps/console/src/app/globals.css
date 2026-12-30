@@ -1294,35 +1294,16 @@ pre {
 }
 
 
-/* Control feedback and progressive entry. Keep every item visible without motion. */
 :where(button, a[href], [role="tab"], input, select, textarea):focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 4px;
 }
-@media (prefers-reduced-motion: no-preference) {
-  :where(button:enabled, a[href], [role="tab"]):active {
-    scale: .975;
-  }
-  @media (hover: hover) and (pointer: fine) {
-    :where(button:enabled, nav a[href], [role="tab"]):hover {
-      translate: 0 -2px;
-      transition: translate 200ms cubic-bezier(.2,.85,.25,1.35);
-    }
-  }
-  @supports (animation-timeline: view()) {
-    :where(.hero-copy,.hero-visual) {
-      animation: reel-arrive linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 65%;
-    }
-    :where(.hero-copy,.hero-visual):nth-child(3n+2) { animation-range-end: entry 80%; }
-    :where(.hero-copy,.hero-visual):nth-child(3n) { animation-range-end: entry 95%; }
-    :where(.hero-copy,.hero-visual):focus-within { animation: none; }
-  }
-}
-@keyframes reel-arrive {
-  from { opacity: .78; translate: 0 10px; }
-  to { opacity: 1; translate: 0 0; }
+
+/* A diagnostic strip with an explicit missing-sample signal. */
+.latency-strip span[data-outage="true"] { font-weight:700; align-content:center; }
+.latency-strip span:last-child:empty { outline:1px solid currentColor; outline-offset:2px; }
+@media (prefers-reduced-motion:no-preference) {
+  .latency-strip span { transition:height 160ms ease-out; }
 }
 
 .latency-strip { height: 30px; display: flex; gap: 4px; align-items: end; margin: 12px 0; border-bottom: 1px solid currentColor; }

@@ -263,7 +263,7 @@ export default function Home() {
                     samples.map((ms) => ms === null ? "unavailable" : ms + " ms").join(", ")
                   }>
                     {samples.map((ms, i) => (
-                      <span key={i} title={ms === null ? "Unavailable" : ms + " ms"}
+                      <span key={i} data-outage={ms === null} title={ms === null ? "Unavailable" : ms + " ms"}
                         style={{ height: ms === null ? "100%" : 12 + Math.min(88, ms / 5) + "%" }}>
                         {ms === null ? "×" : ""}
                       </span>
