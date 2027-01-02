@@ -15,7 +15,7 @@ git status -sb
 git log -3 --oneline
 uv sync --project apps/core --locked
 pnpm install --frozen-lockfile
-python infra/scripts/verify.py
+node infra/scripts/verify.mts
 ```
 
 Alternatively open the repository in GitHub Codespaces, which runs [.devcontainer/post-create.sh](.devcontainer/post-create.sh). No cloud keys are needed. Open two terminals at the repository root.
@@ -82,3 +82,7 @@ Clone main or use the [verified checkpoint files](https://github.com/Akshith1560
 ## Prompt for the next Antigravity session
 
 Read this file and SECURITY.md. Check git status and GitHub Actions for the current SHA. Preserve concurrent work. Keep mock AI and disposable data as defaults. Start with the five-service integration test above and record commands, outcomes and limitations in this file. Keep secrets and personal data out of Git.
+
+## Portable verifier migration
+
+Run `node infra/scripts/verify.mts` with Node.js 24 and uv. The TypeScript runner keeps tests isolated with a temporary SQLite database, memory storage and cache, and mock AI. Verified under Linux with Python 3.13.5. Ruff passed, 59 files were formatted correctly, mypy checked 41 files, and 84 tests passed with 91% coverage. Strict TypeScript checking passed for the runner. Python remains the runtime for the core service.

@@ -86,7 +86,7 @@ GET /v1/catalog supports domain, status, min_rating, tag, q and cursor filters. 
 
 ### Portable core checks
 
-From the repository root on Linux or Windows PowerShell, run `python infra/scripts/verify.py` with Python 3.11+ and uv installed. The script uses the locked project environment. Its tests run in memory and on temporary SQLite files, including a migration round trip. No hosted credentials are needed. See [.agents/HANDOFF_STATE.md](.agents/HANDOFF_STATE.md) for release status.
+From the repository root on Linux or Windows PowerShell, run `node infra/scripts/verify.mts` with Node.js 24, Python 3.11+ and uv installed. The script uses the locked project environment. Its tests run in memory and on temporary SQLite files, including a migration round trip. No hosted credentials are needed. See [.agents/HANDOFF_STATE.md](.agents/HANDOFF_STATE.md) for release status.
 
 ### API contract and safe retries
 

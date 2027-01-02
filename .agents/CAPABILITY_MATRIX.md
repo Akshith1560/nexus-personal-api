@@ -12,7 +12,7 @@ Discovery snapshot at af63360. The full operator-specific inventory stays outsid
 | Models | Nemotron routing skill and Bridge credential-free probe returned HTTP 200 | No inference or private model server required |
 | Hosting | Vercel skills available. No Render-specific tool verified | Check GitHub deployments and use local builds |
 | Monitoring | No dedicated Datadog tool detected | Sanitized application logs and CI |
-| Continuity | .agents/skills/nexus-verify/SKILL.md | python infra/scripts/verify.py |
+| Continuity | .agents/skills/nexus-verify/SKILL.md | node infra/scripts/verify.mts |
 
 For optional private MCP servers obtain the operator-approved endpoint first. Configure only in the user's private client config. Example for an approved HTTPS service in Codex TOML, replacing the example URL before use.
 
