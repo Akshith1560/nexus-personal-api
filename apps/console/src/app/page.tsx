@@ -179,37 +179,54 @@ export default function Home() {
       </button>
     ) : null;
   return (
-    <div className="shell" data-theme={mode} data-glass={glass}>
-      <header>
-        <button className="brand" onClick={() => select(0)}>
-          <Box />
-          Nexus
-        </button>
-        <nav>
-          {navigation.map((name, i) => {
-            const Icon = icons[i];
-            return (
-              <button
-                key={name}
-                aria-current={tab === i ? "page" : undefined}
-                onClick={() => select(i)}
-              >
-                <Icon />
-                {name}
-              </button>
-            );
-          })}
-        </nav>
-        <div className="tools">
-          <button aria-label="Command menu" onClick={() => open("Jump to")}>
-            <Command /> K
-          </button>
-          <button aria-label="Settings" onClick={() => open("Settings")}>
-            <SlidersHorizontal />
-          </button>
+    <div className="nexus-shell" data-theme={mode}>
+      <header className="nexus-topbar" aria-label="Top navigation">
+        <div className="topbar-inner">
+          <div className="topbar-left">
+            <button
+              className="brand-link"
+              onClick={() => select(0)}
+              aria-label="Nexus home"
+            >
+              <Box />
+              <span className="brand-text">Nexus</span>
+            </button>
+            <nav className="topbar-nav" aria-label="Main navigation">
+              {navigation.map((name, i) => {
+                const Icon = icons[i];
+                return (
+                  <button
+                    key={name}
+                    aria-current={tab === i ? "page" : undefined}
+                    className="nav-pill"
+                    onClick={() => select(i)}
+                  >
+                    <Icon />
+                    {name}
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
+          <div className="topbar-actions">
+            <button
+              className="icon-btn"
+              aria-label="Command menu"
+              onClick={() => open("Jump to")}
+            >
+              <Command />
+            </button>
+            <button
+              className="icon-btn"
+              aria-label="Settings"
+              onClick={() => open("Settings")}
+            >
+              <SlidersHorizontal />
+            </button>
+          </div>
         </div>
       </header>
-      <main id="main">
+      <main className="nexus-main" id="main">
         {offline && <p role="status">Offline · Showing last loaded data</p>}
         {error && (
           <p role="alert">
@@ -218,7 +235,7 @@ export default function Home() {
         )}
         {tab === 0 ? (
           <>
-            <section className="hero">
+            <section className="hero-stage">
               <div className="hero-copy">
                 <small className="hero-eyebrow">
                   <i />
@@ -236,9 +253,11 @@ export default function Home() {
                   </button>
                 </div>
               </div>
-              <Art enabled={art} />
+              <div className="hero-visual">
+                <Art enabled={art} />
+              </div>
             </section>
-            <div className="gridbox">
+            <div className="kpi-grid">
               <article>
                 <h2>
                   <Activity /> API health
@@ -250,7 +269,7 @@ export default function Home() {
                     <RefreshCw />
                   </button>
                 </h2>
-                <strong>{health}</strong>
+                <span className="metric-val">{health}</span>
                 <p>Response time · {latency}</p>
                 <button
                   onClick={() => {
@@ -272,7 +291,7 @@ export default function Home() {
                     <ArrowUpRight />
                   </button>
                 </h2>
-                <strong>{state}</strong>
+                <span className="metric-val">{state}</span>
                 <p>Public profile presence</p>
               </article>
               <article>
@@ -282,13 +301,13 @@ export default function Home() {
                     <ArrowUpRight />
                   </button>
                 </h2>
-                <strong>
+                <span className="metric-val">
                   {items.length} {items.length === 1 ? "item" : "items"}
-                </strong>
+                </span>
                 <p>Public collection · first 100</p>
               </article>
             </div>
-            <h2 className="section">Quick requests</h2>
+            <h2 className="section-title">Quick requests</h2>
             {[paths[0], paths[2], paths[4]].map((url) => (
               <button className="list" key={url} onClick={() => play(url)}>
                 <b>{path === ai ? "POST" : "GET"}</b>
@@ -507,16 +526,22 @@ export default function Home() {
         )}
       </main>
       <footer className="site-footer">
-        <div className="footer-brand">
-          <Box aria-hidden="true" />
-          <span>Nexus</span>
-          <small>PERSONAL API · PRIVATE BY DESIGN</small>
+        <div className="footer-grid">
+          <div className="footer-col">
+            <div className="footer-brand">
+              <Box aria-hidden="true" />
+              <span className="brand-text">Nexus</span>
+            </div>
+            <small>PERSONAL API · PRIVATE BY DESIGN</small>
+          </div>
+          <div className="footer-col">
+            <span>
+              <i /> {demo ? "DEMO ENVIRONMENT" : "WORKSPACE CONSOLE"}
+            </span>
+            <span>BUILT FOR YOUR OWN ECOSYSTEM</span>
+          </div>
         </div>
-        <div className="footer-meta">
-          <span>
-            <i /> {demo ? "DEMO ENVIRONMENT" : "WORKSPACE CONSOLE"}
-          </span>
-          <span>BUILT FOR YOUR OWN ECOSYSTEM</span>
+        <div className="footer-bottom">
           <span>© {new Date().getFullYear()} NEXUS</span>
         </div>
       </footer>
@@ -527,7 +552,11 @@ export default function Home() {
       >
         <h2>
           {panel}
-          <button aria-label="Close" onClick={() => dialog.current?.close()}>
+          <button
+            className="dialog-close-btn"
+            aria-label="Close"
+            onClick={() => dialog.current?.close()}
+          >
             <X />
           </button>
         </h2>

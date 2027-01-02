@@ -27,12 +27,12 @@ export function Art({ enabled }: { enabled: boolean }) {
         <svg viewBox="-160 -160 320 320">
           <defs>
             <linearGradient id="ice" x1="0" x2="1" y1=".2" y2=".9">
-              <stop stopColor="#dcfaff" />
-              <stop offset=".18" stopColor="#53bdff" />
-              <stop offset=".43" stopColor="#394ae6" />
-              <stop offset=".65" stopColor="#967bff" />
-              <stop offset=".85" stopColor="#274bcc" />
-              <stop offset="1" stopColor="#92fcff" />
+              <stop stopColor="#ffffff" />
+              <stop offset=".18" stopColor="#5a5a5f" />
+              <stop offset=".43" stopColor="#141414" />
+              <stop offset=".65" stopColor="#5a5a5f" />
+              <stop offset=".85" stopColor="#9a9a9a" />
+              <stop offset="1" stopColor="#ffffff" />
             </linearGradient>
           </defs>
           {[0, 120, 240].map((a) => (

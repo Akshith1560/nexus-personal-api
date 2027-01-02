@@ -21,13 +21,13 @@ function Knot({ fallback }: { fallback: () => void }) {
         <mesh key={r}>
           <torusKnotGeometry args={[1.2, r, 240, 40, 2, 3]} />
           <meshPhysicalMaterial
-            color={i ? "#92dfff" : "#325bfc"}
+            color={i ? "#ffffff" : "#e0e0e0"}
             metalness={i ? 0.1 : 0.76}
             roughness={0.16}
             clearcoat={1}
             transparent={!!i}
             opacity={i ? 0.32 : 1}
-            iridescence={0.8}
+            iridescence={0}
           />
         </mesh>
       ))}
@@ -45,7 +45,7 @@ export default function Sculpture({ fallback }: { fallback: () => void }) {
     >
       <ambientLight intensity={0.7} />
       <Environment resolution={128}>
-        {["white", "#57eaff", "#ae79ff", "white", "#477fff", "white"].map(
+        {["white", "white", "white", "white", "white", "white"].map(
           (color, i) => (
             <Lightformer
               key={i}
